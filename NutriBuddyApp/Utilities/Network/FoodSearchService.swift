@@ -10,14 +10,21 @@ import Foundation
 class FoodSearchService {
     private let baseURL = "https://api.nal.usda.gov/fdc/v1"
     
-    private var apiKey: String {
-           guard let key = Bundle.main.infoDictionary?["FDC_API_KEY"] as? String else {
-               fatalError("❌ Missing FDC_API_KEY in .xcconfig or Info.plist")
-           }
-           return key
-       }
+    /// Returns nil when the key is missing, empty, or left unresolved as "$(FDC_API_KEY)"
+    /// (e.g. Config.xcconfig is absent), so search degrades instead of crashing the app.
+    private var apiKey: String? {
+        guard let key = Bundle.main.infoDictionary?["FDC_API_KEY"] as? String else { return nil }
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("$(") else { return nil }
+        return trimmed
+    }
+
     func searchFoods(query: String) async -> [APIFood] {
         guard !query.isEmpty else { return [] }
+        guard let apiKey else {
+            print("FoodSearchService: FDC_API_KEY is missing. Add it to Config.xcconfig to enable USDA search.")
+            return []
+        }
         guard var urlComponents = URLComponents(string: "\(baseURL)/foods/search") else { return [] }
 
         urlComponents.queryItems = [

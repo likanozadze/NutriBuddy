@@ -9,230 +9,149 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-// MARK: - Protocols (Dependency Inversion Principle)
+enum OnboardingStep: Int, CaseIterable {
+    case welcome, body, activity, goal, plan, health
 
-protocol ValidationService {
-    func validateAge(_ age: String) -> Bool
-    func validateWeight(_ weight: String) -> Bool
-    func validateHeight(_ height: String) -> Bool
-}
-
-protocol CalorieCalculationService {
-    func calculateDailyCalories(for profile: UserProfileData) -> Int?
-}
-
-protocol ProfilePersistenceService {
-    func saveProfile(_ profile: UserProfileData, context: ModelContext) throws
-}
-
-protocol OnboardingNavigationService {
-    func canProceedFromStep(_ step: Int, with data: OnboardingData) -> Bool
-    func nextStep(from currentStep: Int) -> Int
-    func previousStep(from currentStep: Int) -> Int
-}
-
-// MARK: - Data Models
-
-struct OnboardingData {
-    var age: String = ""
-    var weight: String = ""
-    var height: String = ""
-    var selectedGender: Gender = .female
-    var selectedActivity: ActivityLevel = .moderate
-    var selectedGoal: WeightGoal = .maintain
-}
-
-struct UserProfileData {
-    let age: Int
-    let weight: Double
-    let height: Int
-    let gender: Gender
-    let activityLevel: ActivityLevel
-    let goal: WeightGoal
-}
-
-// MARK: - Service Implementations
-
-class DefaultValidationService: ValidationService {
-    private let ageRange = 13...120
-    private let weightRange = 30.0...500.0
-    private let heightRange = 100...250
-    
-    func validateAge(_ age: String) -> Bool {
-        guard let ageInt = Int(age) else { return false }
-        return ageRange.contains(ageInt)
-    }
-    
-    func validateWeight(_ weight: String) -> Bool {
-        guard let weightDouble = Double(weight) else { return false }
-        return weightRange.contains(weightDouble)
-    }
-    
-    func validateHeight(_ height: String) -> Bool {
-        guard let heightInt = Int(height) else { return false }
-        return heightRange.contains(heightInt)
-    }
-}
-
-class DefaultCalorieCalculationService: CalorieCalculationService {
-    func calculateDailyCalories(for profile: UserProfileData) -> Int? {
-        let userProfile = UserProfile(
-            age: profile.age,
-            weight: profile.weight,
-            height: profile.height,
-            gender: profile.gender,
-            activityLevel: profile.activityLevel,
-            goal: profile.goal
-        )
-        return Int(userProfile.dailyCalorieTarget)
-    }
-}
-
-class DefaultProfilePersistenceService: ProfilePersistenceService {
-    func saveProfile(_ profile: UserProfileData, context: ModelContext) throws {
-        let userProfile = UserProfile(
-            age: profile.age,
-            weight: profile.weight,
-            height: profile.height,
-            gender: profile.gender,
-            activityLevel: profile.activityLevel,
-            goal: profile.goal
-        )
-        
-        context.insert(userProfile)
-        try context.save()
-    }
-}
-
-class DefaultOnboardingNavigationService: OnboardingNavigationService {
-    private let validationService: ValidationService
-    
-    init(validationService: ValidationService) {
-        self.validationService = validationService
-    }
-    
-    func canProceedFromStep(_ step: Int, with data: OnboardingData) -> Bool {
-        switch step {
-        case 0: return true
-        case 1: return validationService.validateAge(data.age)
-        case 2: return validationService.validateWeight(data.weight)
-        case 3: return validationService.validateHeight(data.height)
-        case 4, 5, 6: return true
-        default: return false
+    /// Position in the three question steps (body, activity, goal), or nil.
+    var questionNumber: Int? {
+        switch self {
+        case .body: return 1
+        case .activity: return 2
+        case .goal: return 3
+        default: return nil
         }
     }
-    
-    func nextStep(from currentStep: Int) -> Int {
-        return min(currentStep + 1, 6)
-    }
-    
-    func previousStep(from currentStep: Int) -> Int {
-        return max(currentStep - 1, 0)
-    }
 }
 
-// MARK: - ViewModel
+enum MeasurementSystem: String, CaseIterable {
+    case metric = "Metric"
+    case imperial = "Imperial"
+}
 
 @MainActor
-class OnboardingViewModel: ObservableObject {
-    
-    // MARK: - Published Properties
-    @Published var currentStep = 0
-    @Published var onboardingData = OnboardingData()
-    @Published var calculatedCalories: Int?
+final class OnboardingViewModel: ObservableObject {
+
+    // MARK: - Navigation
+    @Published var step: OnboardingStep = .welcome
     @Published var errorMessage: String?
-    
-    // MARK: - Services (Dependency Injection)
-    private let validationService: ValidationService
-    private let calorieCalculationService: CalorieCalculationService
-    private let persistenceService: ProfilePersistenceService
-    private let navigationService: OnboardingNavigationService
-    
-    // MARK: - Computed Properties
-    var canProceed: Bool {
-        navigationService.canProceedFromStep(currentStep, with: onboardingData)
+
+    // MARK: - Answers (always stored in metric)
+    @Published var gender: Gender = .female
+    @Published var age = 28
+    @Published var heightCm = 170
+    /// Kept as a decimal so pounds survive the round trip through kilograms.
+    @Published var weightKg = 65.0
+    @Published var units: MeasurementSystem = .metric
+    @Published var activity: ActivityLevel = .moderate
+    @Published var direction: GoalDirection = .lose
+    @Published var pace: Double = 0.5
+
+    static let ageRange = 13...100
+    static let heightRangeCm = 120...230
+    static let weightRangeKg = 30...250
+    static let lowestSafeCalories = 1200
+
+    // MARK: - Derived values
+
+    var goal: WeightGoal {
+        WeightGoal(direction: direction, kgPerWeek: pace)
     }
-    
-    var isLastStep: Bool {
-        currentStep == 6
-    }
-    
-    var stepTitle: String {
-        switch currentStep {
-        case 0: return "Welcome"
-        case 1...5: return "About you"
-        default: return "Complete"
-        }
-    }
-    
-    // MARK: - Initialization
-    init(
-        validationService: ValidationService = DefaultValidationService(),
-        calorieCalculationService: CalorieCalculationService = DefaultCalorieCalculationService(),
-        persistenceService: ProfilePersistenceService = DefaultProfilePersistenceService(),
-        navigationService: OnboardingNavigationService? = nil
-    ) {
-        self.validationService = validationService
-        self.calorieCalculationService = calorieCalculationService
-        self.persistenceService = persistenceService
-        self.navigationService = navigationService ?? DefaultOnboardingNavigationService(
-            validationService: validationService
-        )
-    }
-    
-    // MARK: - Public Methods
-    func nextStep() {
-        let newStep = navigationService.nextStep(from: currentStep)
-        currentStep = newStep
-        
-        if isLastStep {
-            updateCalculatedCalories()
-        }
-    }
-    
-    func previousStep() {
-        currentStep = navigationService.previousStep(from: currentStep)
-    }
-    
-    func saveProfile(context: ModelContext, onComplete: @escaping () -> Void) {
-        guard let profileData = createUserProfileData() else {
-            errorMessage = "Invalid profile data"
-            return
-        }
-        
-        do {
-            try persistenceService.saveProfile(profileData, context: context)
-            onComplete()
-        } catch {
-            errorMessage = "Failed to save profile: \(error.localizedDescription)"
-        }
-    }
-    
-    // MARK: - Private Methods
-    private func createUserProfileData() -> UserProfileData? {
-        guard let age = Int(onboardingData.age),
-              let weight = Double(onboardingData.weight),
-              let height = Int(onboardingData.height) else {
-            return nil
-        }
-        
-        return UserProfileData(
+
+    /// An unsaved profile used only to run the same maths the app uses later.
+    var preview: UserProfile {
+        UserProfile(
             age: age,
-            weight: weight,
-            height: height,
-            gender: onboardingData.selectedGender,
-            activityLevel: onboardingData.selectedActivity,
-            goal: onboardingData.selectedGoal
+            weight: weightKg,
+            height: heightCm,
+            gender: gender,
+            activityLevel: activity,
+            goal: goal
         )
     }
-    
-    private func updateCalculatedCalories() {
-        guard let profileData = createUserProfileData() else {
-            calculatedCalories = nil
-            return
+
+    var maintenanceCalories: Int {
+        let profile = preview
+        return Int(profile.bmr * profile.activityLevel.multiplier)
+    }
+
+    var dailyCalories: Int {
+        // Cut, not rounded, to match the Food screen's "Goal" number.
+        Int(preview.dailyCalorieTarget)
+    }
+
+    var isBelowSafeMinimum: Bool {
+        dailyCalories < Self.lowestSafeCalories
+    }
+
+    var goalSummary: String {
+        switch direction {
+        case .maintain: return "Maintain weight · \(activity.title)"
+        case .lose, .gain:
+            return "\(direction.rawValue) \(Self.format(pace)) kg a week · \(activity.title)"
         }
-        
-        calculatedCalories = calorieCalculationService.calculateDailyCalories(for: profileData)
+    }
+
+    static func format(_ kg: Double) -> String {
+        kg.formatted(.number.precision(.fractionLength(0...2)))
+    }
+
+    // MARK: - Imperial helpers
+
+    var heightInches: Int {
+        get { Int((Double(heightCm) / 2.54).rounded()) }
+        set { heightCm = Int((Double(newValue) * 2.54).rounded()) }
+    }
+
+    var weightKgWhole: Int {
+        get { Int(weightKg.rounded()) }
+        set { weightKg = Double(newValue) }
+    }
+
+    var weightPounds: Int {
+        get { Int((weightKg / 0.45359237).rounded()) }
+        set { weightKg = Double(newValue) * 0.45359237 }
+    }
+
+    var heightText: (value: String, unit: String) {
+        switch units {
+        case .metric: return ("\(heightCm)", "cm")
+        case .imperial: return ("\(heightInches / 12)′ \(heightInches % 12)″", "")
+        }
+    }
+
+    var weightText: (value: String, unit: String) {
+        switch units {
+        case .metric: return ("\(weightKgWhole)", "kg")
+        case .imperial: return ("\(weightPounds)", "lb")
+        }
+    }
+
+    // MARK: - Navigation
+
+    func next() {
+        guard let next = OnboardingStep(rawValue: step.rawValue + 1) else { return }
+        step = next
+    }
+
+    func back() {
+        guard let previous = OnboardingStep(rawValue: step.rawValue - 1) else { return }
+        step = previous
+    }
+
+    func go(to target: OnboardingStep) {
+        step = target
+    }
+
+    // MARK: - Saving
+
+    func saveProfile(context: ModelContext) -> Bool {
+        context.insert(preview)
+        do {
+            try context.save()
+            return true
+        } catch {
+            errorMessage = "Couldn't save your profile: \(error.localizedDescription)"
+            return false
+        }
     }
 }
-

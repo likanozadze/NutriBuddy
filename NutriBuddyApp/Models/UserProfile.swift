@@ -50,14 +50,16 @@ final class UserProfile {
         return baseProtein
     }
     
-    var carbTarget: Double {
-        let carbCalories = dailyCalorieTarget * carbPercentage
-        return carbCalories / 4.0
-    }
-    
+    /// Fat is a share of the calorie target; carbs fill whatever is left,
+    /// so protein + carbs + fat always add up to `dailyCalorieTarget`.
     var fatTarget: Double {
         let fatCalories = dailyCalorieTarget * fatPercentage
         return fatCalories / 9.0
+    }
+
+    var carbTarget: Double {
+        let remaining = dailyCalorieTarget - (proteinTarget * 4.0) - (fatTarget * 9.0)
+        return max(remaining, 0) / 4.0
     }
 
     var fiberTarget: Double {
@@ -79,24 +81,13 @@ final class UserProfile {
         }
     }
     
-    private var carbPercentage: Double {
-        switch goal {
-        case .lose2, .lose1:
-            return 0.40
-        case .maintain:
-            return 0.50
-        case .gain1, .gain2:
-            return 0.55
-        }
-    }
-    
     private var fatPercentage: Double {
         switch goal {
-        case .lose2, .lose1:
+        case .lose2, .lose075, .lose1, .lose025:
             return 0.35
         case .maintain:
             return 0.30
-        case .gain1, .gain2:
+        case .gain025, .gain1, .gain075, .gain2:
             return 0.25
         }
     }
@@ -123,29 +114,93 @@ enum ActivityLevel: String, CaseIterable, Codable {
         case .extra: return 1.9
         }
     }
-}
 
-enum WeightGoal: String, CaseIterable, Codable {
-    case lose2 = "Lose 1kg per week"
-    case lose1 = "Lose 0.5kg per week"
-    case maintain = "Maintain weight"
-    case gain1 = "Gain 0.5kg per week"
-    case gain2 = "Gain 1kg per week"
-    
-    var calorieAdjustment: Double {
+    var title: String {
         switch self {
-        case .lose2: return -1000
-        case .lose1: return -500
-        case .maintain: return 0
-        case .gain1: return +500
-        case .gain2: return +1000
+        case .sedentary: return "Mostly sitting"
+        case .light: return "Lightly active"
+        case .moderate: return "Moderately active"
+        case .very: return "Very active"
+        case .extra: return "Athlete"
         }
     }
-    
-    var isWeightLoss: Bool {
+
+    var detail: String {
         switch self {
-        case .lose2, .lose1: return true
-        case .maintain, .gain1, .gain2: return false
+        case .sedentary: return "Desk job, little exercise"
+        case .light: return "1–3 workouts a week"
+        case .moderate: return "3–5 workouts a week"
+        case .very: return "6–7 workouts a week"
+        case .extra: return "Twice a day, or a physical job"
         }
+    }
+
+    var symbol: String {
+        switch self {
+        case .sedentary: return "chair.lounge"
+        case .light: return "figure.walk"
+        case .moderate: return "figure.run"
+        case .very: return "dumbbell"
+        case .extra: return "flame"
+        }
+    }
+}
+
+enum GoalDirection: String, CaseIterable {
+    case lose = "Lose"
+    case maintain = "Maintain"
+    case gain = "Gain"
+}
+
+// Raw values are stored by SwiftData: never change an existing one.
+enum WeightGoal: String, CaseIterable, Codable {
+    case lose2 = "Lose 1kg per week"
+    case lose075 = "Lose 0.75kg per week"
+    case lose1 = "Lose 0.5kg per week"
+    case lose025 = "Lose 0.25kg per week"
+    case maintain = "Maintain weight"
+    case gain025 = "Gain 0.25kg per week"
+    case gain1 = "Gain 0.5kg per week"
+    case gain075 = "Gain 0.75kg per week"
+    case gain2 = "Gain 1kg per week"
+
+    /// Kilograms per week; 0 for maintain.
+    var kgPerWeek: Double {
+        switch self {
+        case .lose2, .gain2: return 1
+        case .lose075, .gain075: return 0.75
+        case .lose1, .gain1: return 0.5
+        case .lose025, .gain025: return 0.25
+        case .maintain: return 0
+        }
+    }
+
+    var direction: GoalDirection {
+        switch self {
+        case .lose2, .lose075, .lose1, .lose025: return .lose
+        case .maintain: return .maintain
+        case .gain025, .gain1, .gain075, .gain2: return .gain
+        }
+    }
+
+    static let paces: [Double] = [0.25, 0.5, 0.75, 1]
+
+    init(direction: GoalDirection, kgPerWeek: Double) {
+        self = WeightGoal.allCases.first {
+            $0.direction == direction && ($0.direction == .maintain || $0.kgPerWeek == kgPerWeek)
+        } ?? .maintain
+    }
+
+    /// About 1,000 kcal a day per kilogram a week.
+    var calorieAdjustment: Double {
+        switch direction {
+        case .lose: return -kgPerWeek * 1000
+        case .maintain: return 0
+        case .gain: return kgPerWeek * 1000
+        }
+    }
+
+    var isWeightLoss: Bool {
+        direction == .lose
     }
 }

@@ -24,37 +24,32 @@ class HealthKitManager: ObservableObject {
     @Published var isAuthorized = false
     @Published var authorizationRequested = false
     
-    init() {
-        requestHealthKitPermissions()
+    /// Set when the person taps "Not now" in onboarding, so we don't ask again on launch.
+    static var skippedInOnboarding: Bool {
+        get { UserDefaults.standard.bool(forKey: "healthKitSkippedInOnboarding") }
+        set { UserDefaults.standard.set(newValue, forKey: "healthKitSkippedInOnboarding") }
     }
-    
-    private func requestHealthKitPermissions() {
+
+    /// Shows the Health permission sheet the first time; after that iOS returns
+    /// immediately without asking again.
+    @MainActor
+    func requestAuthorization() async {
+        guard !isAuthorized else { return }
         guard HKHealthStore.isHealthDataAvailable() else {
             print("HealthKit is not available on this device")
+            authorizationRequested = true
             return
         }
-        
-        let steps = HKQuantityType(.stepCount)
-        let healthTypes: Set = [steps]
-        
-        Task {
-            do {
-                try await healthStore.requestAuthorization(toShare: [], read: healthTypes)
-                await MainActor.run {
-                    self.isAuthorized = true
-                    self.authorizationRequested = true
-                    print("HealthKit authorization granted")
-                
-                    self.fetchTodayStepsWithCaching { steps in
-                        print("Initial steps fetch after authorization: \(steps)")
-                    }
-                }
-            } catch {
-                await MainActor.run {
-                    self.authorizationRequested = true
-                    print("HealthKit authorization error: \(error)")
-                }
-            }
+
+        let healthTypes: Set = [HKQuantityType(.stepCount)]
+        do {
+            try await healthStore.requestAuthorization(toShare: [], read: healthTypes)
+            isAuthorized = true
+            authorizationRequested = true
+            fetchTodayStepsWithCaching { _ in }
+        } catch {
+            authorizationRequested = true
+            print("HealthKit authorization error: \(error)")
         }
     }
     

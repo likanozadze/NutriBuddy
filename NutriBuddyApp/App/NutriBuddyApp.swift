@@ -27,7 +27,9 @@ struct MainAppView: View {
     @State private var showOnboarding = false
     @State private var showingAddFood = false
     @State private var selectedTab = 0
+    @State private var selectedDate = Date()
     @Environment(\.modelContext) private var context
+    @EnvironmentObject private var healthKitManager: HealthKitManager
 
     var body: some View {
         Group {
@@ -38,7 +40,7 @@ struct MainAppView: View {
             } else {
                 ZStack {
                     TabView(selection: $selectedTab) {
-                        MainView()
+                        MainView(selectedDate: $selectedDate)
                             .tabItem {
                                 Label("Food", systemImage: "list.bullet")
                             }
@@ -86,12 +88,19 @@ struct MainAppView: View {
                 }
                 .sheet(isPresented: $showingAddFood) {
                     AddFoodView(
-                        selectedDate: Date(),
+                        selectedDate: selectedDate,
                         context: context
                     )
                 }
                 .onAppear {
                     showOnboarding = profiles.isEmpty
+                }
+                .task {
+                    // People who finished onboarding already answered (or skipped) the
+                    // Health prompt, so this never shows it a second time.
+                    if !HealthKitManager.skippedInOnboarding {
+                        await healthKitManager.requestAuthorization()
+                    }
                 }
                 
             }

@@ -40,15 +40,9 @@ class ProfileViewModel: ObservableObject {
     }
     
     
+    // UserProfile is a SwiftData model and can't leave the main actor; the math is trivial anyway.
     private func performNutritionCalculations() async {
-        let result = await Task.detached(priority: .background) { [weak self] () -> UserProfile? in
-            guard let self = self else { return nil }
-            return await self.calculatePreviewProfile()
-        }.value
-        
-        await MainActor.run {
-            previewProfile = result
-        }
+        previewProfile = calculatePreviewProfile()
     }
 
     private func calculatePreviewProfile() -> UserProfile? {
@@ -77,9 +71,7 @@ class ProfileViewModel: ObservableObject {
     func saveProfileAsync() async {
         isUpdating = true
         
-        await Task.detached { [weak self] in
-            await self?.performSaveOperation()
-        }.value
+        await performSaveOperation()
         
         showingSuccessAlert = true
         isUpdating = false

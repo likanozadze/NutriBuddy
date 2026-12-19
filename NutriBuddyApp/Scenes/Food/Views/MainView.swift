@@ -8,6 +8,7 @@ import SwiftUI
 import SwiftData
 
 struct MainView: View {
+    @Binding var selectedDate: Date
     @Query private var allFoods: [FoodEntry]
     @Query private var profiles: [UserProfile]
     @Environment(\.modelContext) private var context
@@ -95,6 +96,7 @@ struct MainView: View {
                 }
             }
             .onAppear {
+                foodListViewModel.selectedDate = selectedDate
                 refreshViewModelsFromQueries()
             }
             .onChange(of: allFoods) { _, _ in
@@ -105,7 +107,8 @@ struct MainView: View {
                 foodListViewModel.updateProfiles(profiles)
                 scheduleProgressUpdate()
             }
-            .onChange(of: foodListViewModel.selectedDate) { _, _ in
+            .onChange(of: foodListViewModel.selectedDate) { _, newDate in
+                selectedDate = newDate
                 scheduleProgressUpdate()
             }
             .onChange(of: healthKitManager.isAuthorized) { _, isAuthorized in
@@ -170,9 +173,8 @@ struct MainView: View {
         let profile = foodListViewModel.currentProfile
         
         progressUpdateTask = Task { @MainActor in
-            let dailyFoods = await Task.detached(priority: .userInitiated) {
-                NutritionCalculator.filterFoodsForDate(foodsSnapshot, date: currentDate)
-            }.value
+            // FoodEntry is a SwiftData model and must stay on the main actor.
+            let dailyFoods = NutritionCalculator.filterFoodsForDate(foodsSnapshot, date: currentDate)
             
             progressViewModel.updateData(foods: dailyFoods, profile: profile)
             

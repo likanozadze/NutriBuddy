@@ -104,3 +104,30 @@ extension Color {
     static let calorieCardButtonBlue = Color.gradientStart
 }
 
+
+// MARK: - Onboarding palette
+extension Color {
+    private static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        func ui(_ hex: UInt32) -> UIColor {
+            UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255,
+                    green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255,
+                    alpha: 1)
+        }
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+    }
+
+    /// Indigo brand colour for primary buttons and selection.
+    static let brand = adaptive(light: 0x4B3FD6, dark: 0x8C82FF)
+    /// Filled shapes with white on top (buttons, selected icons). Deeper than
+    /// `brand` in Dark Mode so white text keeps enough contrast.
+    static let brandFill = adaptive(light: 0x4B3FD6, dark: 0x5B4EE8)
+    /// Low-calorie warning box.
+    static let warningBackground = adaptive(light: 0xFFF4DE, dark: 0x3A2C10)
+    static let warningText = adaptive(light: 0x7A4B00, dark: 0xF5C36B)
+    /// Light tint behind selected rows and icons.
+    static let brandSoft = adaptive(light: 0xEEECFC, dark: 0x2A2650)
+    static let proteinColor = adaptive(light: 0x0E9F7E, dark: 0x2CC7A3)
+    static let carbsColor = adaptive(light: 0xE8A13A, dark: 0xF5B04A)
+    static let fatColor = adaptive(light: 0xD4507A, dark: 0xF06A98)
+}
