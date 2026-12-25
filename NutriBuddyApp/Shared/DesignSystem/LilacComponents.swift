@@ -238,13 +238,15 @@ struct LilacTabBar: View {
 /// Grams of one macro on a pale tile.
 struct MacroGramsTile: View {
     let macro: MacroKind
-    let grams: Int
+    /// Nil shows a dash, for a number the database doesn't have.
+    let grams: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(grams) g")
+            Text(grams.map { "\($0) g" } ?? "–")
                 .font(.headline)
                 .foregroundStyle(Color.ink)
+                .accessibilityLabel(grams.map { "\($0) g" } ?? "Unknown")
             HStack(spacing: 5) {
                 Circle().fill(macro.color).frame(width: 7, height: 7)
                 Text(macro.name)

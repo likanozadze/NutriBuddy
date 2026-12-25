@@ -13,7 +13,8 @@ struct BasicFood: Sendable {
     let proteinPer100g: Double
     let carbsPer100g: Double
     let fatPer100g: Double
-    let fiberPer100g: Double
+    /// Nil when USDA has no number for it, which is not the same as 0.
+    let fiberPer100g: Double?
     let sugarPer100g: Double
 
     /// Everyday foods have a low value and are shown first.
@@ -104,8 +105,10 @@ actor BasicFoodStore {
     private static func food(from line: Substring) -> BasicFood? {
         let columns = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
         guard columns.count == 10, let id = Int(columns[0]) else { return nil }
-        let numbers = columns[3...].compactMap(Double.init)
-        guard numbers.count == 7 else { return nil }
+        // Only fiber, the second to last column, may be empty.
+        let fiber = Double(columns[8])
+        let numbers = (columns[3...7] + [columns[9]]).compactMap(Double.init)
+        guard numbers.count == 6 else { return nil }
         let name = columns[1]
         return BasicFood(
             id: id,
@@ -114,8 +117,8 @@ actor BasicFoodStore {
             proteinPer100g: numbers[2],
             carbsPer100g: numbers[3],
             fatPer100g: numbers[4],
-            fiberPer100g: numbers[5],
-            sugarPer100g: numbers[6],
+            fiberPer100g: fiber,
+            sugarPer100g: numbers[5],
             order: numbers[0],
             words: words(in: name) + words(in: columns[2]),
             firstPartCount: words(in: String(name.prefix { $0 != "," })).count

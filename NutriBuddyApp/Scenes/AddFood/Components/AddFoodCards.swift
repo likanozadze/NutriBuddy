@@ -105,6 +105,8 @@ struct FoodTotalsCard: View {
     let protein: Double
     let carbs: Double
     let fat: Double
+    /// Nil when it isn't known.
+    let fiber: Double?
 
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 44
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -142,6 +144,7 @@ struct FoodTotalsCard: View {
                 MacroGramsTile(macro: .protein, grams: Int(protein.rounded()))
                 MacroGramsTile(macro: .carbs, grams: Int(carbs.rounded()))
                 MacroGramsTile(macro: .fat, grams: Int(fat.rounded()))
+                MacroGramsTile(macro: .fiber, grams: fiber.map { Int($0.rounded()) })
             }
         }
         .padding(18)

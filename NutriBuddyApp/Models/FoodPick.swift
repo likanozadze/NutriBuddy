@@ -23,6 +23,8 @@ struct FoodPick: Identifiable, Hashable {
     var suggestedGrams: Double
     var timesUsed = 0
     var brand: String?
+    /// False when the database has no fiber number. It then counts as 0.
+    var hasFiber = true
 
     var servings: Double? { servingSize.map { suggestedGrams / $0 } }
 
@@ -68,9 +70,10 @@ extension FoodPick {
             proteinPer100g: food.proteinPer100g,
             carbsPer100g: food.carbsPer100g,
             fatPer100g: food.fatPer100g,
-            fiberPer100g: food.fiberPer100g,
+            fiberPer100g: food.fiberPer100g ?? 0,
             sugarPer100g: food.sugarPer100g,
-            suggestedGrams: Self.typicalGrams(for: food.name)
+            suggestedGrams: Self.typicalGrams(for: food.name),
+            hasFiber: food.fiberPer100g != nil
         )
     }
 
@@ -85,7 +88,8 @@ extension FoodPick {
             fiberPer100g: food.fiberPer100g,
             sugarPer100g: food.sugarPer100g,
             suggestedGrams: Self.typicalGrams(for: food.name),
-            brand: food.brand
+            brand: food.brand,
+            hasFiber: food.hasFiber
         )
     }
 
@@ -100,7 +104,8 @@ extension FoodPick {
             fiberPer100g: food.fiberPer100g,
             sugarPer100g: food.sugarPer100g,
             suggestedGrams: food.defaultPortion ?? 100,
-            brand: food.brand
+            brand: food.brand,
+            hasFiber: food.hasFiber
         )
     }
 

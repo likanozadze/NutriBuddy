@@ -32,7 +32,7 @@ struct ManualFoodView: View {
                 if food.isValid {
                     FoodTotalsCard(name: food.trimmedName, subtitle: "Total for \(amountText)",
                                    calories: food.total(\.calories), protein: food.total(\.protein),
-                                   carbs: food.total(\.carbs), fat: food.total(\.fat))
+                                   carbs: food.total(\.carbs), fat: food.total(\.fat), fiber: food.total(\.fiber))
                     CaloriesLeftCard(date: date, highlight: .adding(food.total(\.calories)))
                 } else {
                     Text("Totals appear here once you add a name, amount and calories.")

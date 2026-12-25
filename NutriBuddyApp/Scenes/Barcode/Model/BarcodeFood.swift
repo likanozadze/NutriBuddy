@@ -21,6 +21,7 @@ struct BarcodeFood {
     let defaultPortion: Double?
     /// False when the database has the product but not its calories.
     let hasCalories: Bool
+    let hasFiber: Bool
     
     
     init(from product: OpenFoodFactsProduct) {
@@ -43,6 +44,7 @@ struct BarcodeFood {
         self.carbsPer100g = nutriments?.carbohydrates100g ?? 0
         self.fatPer100g = nutriments?.fat100g ?? 0
         self.fiberPer100g = nutriments?.fiber100g ?? 0
+        self.hasFiber = nutriments?.fiber100g != nil
         self.sugarPer100g = nutriments?.sugars100g ?? 0
         if let servingQuantity = product.servingQuantity, servingQuantity > 0 {
                    self.defaultPortion = servingQuantity

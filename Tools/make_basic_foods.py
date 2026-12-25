@@ -9,7 +9,7 @@ https://fdc.nal.usda.gov/download-datasets, unzip them, then run:
 USDA FoodData Central data is in the public domain (CC0 1.0).
 
 Columns: id, name, extra search words, order, then kcal, protein, carbs, fat,
-fiber and sugar per 100 g. Foods with a lower order are shown first.
+fiber and sugar per 100 g. Fiber is empty when USDA has no number for it. Foods with a lower order are shown first.
 """
 import json
 import re
@@ -119,9 +119,9 @@ def main(foundation_path, legacy_path, output_path):
             continue
         seen.add(key)
         category = (food.get("foodCategory") or {}).get("description", "")
-        values = [energy, amounts[PROTEIN], carbs, amounts[FAT], amounts.get(FIBER, 0), amounts.get(SUGAR, 0)]
+        values = [energy, amounts[PROTEIN], carbs, amounts[FAT], amounts.get(FIBER), amounts.get(SUGAR, 0)]
         rows.append([str(food["fdcId"]), name, extra, f"{order(name, original, category, original in everyday):g}"]
-                    + [f"{max(value, 0):.2f}".rstrip("0").rstrip(".") for value in values])
+                    + ["" if value is None else f"{max(value, 0):.2f}".rstrip("0").rstrip(".") for value in values])
     rows.sort(key=lambda row: (float(row[3]), row[1]))
     with open(output_path, "w", encoding="utf-8") as file:
         file.writelines("\t".join(row) + "\n" for row in rows)

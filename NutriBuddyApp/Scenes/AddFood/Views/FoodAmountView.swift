@@ -54,7 +54,8 @@ struct FoodAmountView: View {
         ScrollView {
             VStack(spacing: 10) {
                 FoodTotalsCard(name: pick.name, subtitle: subtitle, calories: calories,
-                               protein: total(pick.proteinPer100g), carbs: total(pick.carbsPer100g), fat: total(pick.fatPer100g))
+                               protein: total(pick.proteinPer100g), carbs: total(pick.carbsPer100g), fat: total(pick.fatPer100g),
+                               fiber: pick.hasFiber ? total(pick.fiberPer100g) : nil)
                 amountCard
                 if case .add(let date) = purpose {
                     CaloriesLeftCard(date: date, highlight: .adding(calories))

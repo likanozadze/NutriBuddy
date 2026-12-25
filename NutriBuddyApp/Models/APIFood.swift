@@ -42,6 +42,8 @@ struct APIFood: Codable, Identifiable {
     /// False when the database has no calories for this food, which is not the same as 0.
     var hasCalories: Bool { foodNutrients.contains { $0.nutrientId == 1008 } }
 
+    var hasFiber: Bool { foodNutrients.contains { $0.nutrientId == 1079 } }
+
     private func getNutrientValue(nutrientId: Int) -> Double {
         foodNutrients.first { $0.nutrientId == nutrientId }?.value ?? 0
     }
