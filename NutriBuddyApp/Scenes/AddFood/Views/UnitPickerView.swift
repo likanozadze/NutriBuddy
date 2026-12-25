@@ -62,7 +62,7 @@ struct UnitPickerView: View {
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 24, height: 24)
-                        .background(Color.violet, in: Circle())
+                        .background(Color.violetFill, in: Circle())
                 }
             }
             .padding(.horizontal, 16)

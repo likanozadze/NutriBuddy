@@ -17,6 +17,7 @@ struct AddFoodView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel: AddFoodViewModel
     @State private var path: [Screen] = []
     @State private var searchText = ""
@@ -75,6 +76,7 @@ struct AddFoodView: View {
         .task(id: query) { await viewModel.search(query) }
         .fullScreenCover(isPresented: $viewModel.showingScanner) {
             BarcodeScannerView(
+                appearance: colorScheme,
                 onFound: { open(.amount($0)) },
                 onEnterManually: { open(.manual(name: $0)) },
                 onClose: { viewModel.showingScanner = false }
@@ -215,7 +217,7 @@ struct AddFoodView: View {
     private var manualRow: some View {
         wayToAdd(icon: "pencil", title: "Enter it manually", detail: "Can't find it? Copy the label") { path = [.manual()] }
             .padding(.horizontal, 14)
-            .background(Color.tile, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(Color.quietCard, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var firstFood: some View {

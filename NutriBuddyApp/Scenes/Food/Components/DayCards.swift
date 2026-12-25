@@ -37,7 +37,7 @@ struct CaloriesCard: View {
                 ProgressDial(progress: day.calories.progress, color: .ink, lineWidth: 11, showsKnob: true) {
                     Image(systemName: "flame.fill")
                         .font(.system(size: 17))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.onInk)
                         .frame(width: 40, height: 40)
                         .background(Color.ink, in: Circle())
                 }

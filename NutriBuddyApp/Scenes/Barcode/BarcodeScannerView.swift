@@ -9,6 +9,8 @@ import SwiftUI
 
 /// Scans a barcode and looks the product up.
 struct BarcodeScannerView: View {
+    /// The app's own light or dark look, kept for the card below the camera.
+    let appearance: ColorScheme
     let onFound: (FoodPick) -> Void
     /// Passes the product name along when that much is known.
     let onEnterManually: (String) -> Void
@@ -50,7 +52,8 @@ struct BarcodeScannerView: View {
         .task(id: phase) {
             if case .lookingUp(let code) = phase { await lookUp(code) }
         }
-        // Light status bar over the camera.
+        .environment(\.colorScheme, appearance)
+        // Light status bar over the camera, also in light mode.
         .preferredColorScheme(.dark)
     }
 
@@ -84,6 +87,7 @@ struct BarcodeScannerView: View {
                     .accessibilityAddTraits(.isHeader)
                 HStack {
                     CircleIconButton(systemImage: "xmark", label: "Close", action: onClose)
+                        .overlay(Circle().strokeBorder(.white.opacity(0.25)).allowsHitTesting(false))
                     Spacer()
                 }
             }
@@ -152,7 +156,7 @@ struct BarcodeScannerView: View {
         }
         .background {
             UnevenRoundedRectangle(topLeadingRadius: 36, topTrailingRadius: 36, style: .continuous)
-                .fill(Color.card)
+                .fill(Color.scannerCard)
                 .ignoresSafeArea()
         }
         .transition(.move(edge: .bottom))
@@ -256,7 +260,7 @@ private struct ScannerFrame: View {
             if isScanning {
                 window(Color.clear.overlay {
                     Capsule()
-                        .fill(Color.glowDeep)
+                        .fill(Color.scannerLine)
                         .frame(height: 3)
                         .padding(.horizontal, 20)
                         .offset(y: reduceMotion ? 0 : (lineIsLow ? 1 : -1) * (height / 2 - 28))

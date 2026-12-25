@@ -34,7 +34,7 @@ struct PaceButtons: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(isSelected ? Color.violet : Color.card, in: Capsule())
+                .background(isSelected ? Color.violetFill : Color.card, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

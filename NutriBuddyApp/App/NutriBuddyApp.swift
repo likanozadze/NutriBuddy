@@ -62,8 +62,6 @@ struct MainAppView: View {
                 }
             }
         }
-        // The lilac design has no dark version.
-        .preferredColorScheme(.light)
     }
 
     /// Today's foods get the current time; other days keep the chosen date.

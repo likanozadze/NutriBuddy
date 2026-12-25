@@ -127,7 +127,7 @@ private struct ProfileContent: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
-                .background(Color.violet, in: Circle())
+                .background(Color.violetFill, in: Circle())
                 .accessibilityHidden(true)
             Text("Profile saved")
                 .font(.subheadline.weight(.medium))
@@ -136,7 +136,7 @@ private struct ProfileContent: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 54)
-        .background(Color.ink, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .background(Color.toast, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .task {

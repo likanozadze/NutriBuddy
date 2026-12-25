@@ -90,7 +90,7 @@ struct OnboardingView: View {
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 36, height: 36)
-                        .background(Color.violet, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .background(Color.violetFill, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         .accessibilityHidden(true)
                     Text("NutriBuddy")
                         .font(.headline)
@@ -125,7 +125,7 @@ struct OnboardingView: View {
             HStack(spacing: 4) {
                 ForEach(1...3, id: \.self) { step in
                     Capsule()
-                        .fill(step <= number ? Color.violet : .white.opacity(0.7))
+                        .fill(step <= number ? Color.violet : .stepAhead)
                         .frame(width: 40, height: 5)
                 }
             }
@@ -337,13 +337,13 @@ private struct WelcomeStep: View {
         .overlay {
             Image(systemName: "fork.knife")
                 .font(.system(size: 32, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onInk)
                 .frame(width: 84, height: 84)
                 .background(Color.ink, in: Circle())
         }
         .frame(width: 196, height: 196)
         .compositingGroup()
-        .shadow(color: .ink.opacity(0.08), radius: 16, y: 8)
+        .shadow(color: .cardShadow.opacity(0.08), radius: 16, y: 8)
         .accessibilityHidden(true)
         .onAppear {
             guard ringProgress == 0 else { return }
@@ -784,7 +784,7 @@ private struct HealthStep: View {
         .frame(maxWidth: 320)
         .lilacCard()
         .compositingGroup()
-        .shadow(color: .ink.opacity(0.06), radius: 14, y: 8)
+        .shadow(color: .cardShadow.opacity(0.06), radius: 14, y: 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Example: \(exampleSteps.formatted()) of \(goal.formatted()) steps today")
     }

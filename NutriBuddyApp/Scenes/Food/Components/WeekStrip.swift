@@ -58,7 +58,7 @@ struct WeekStrip: View {
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(isSelected ? .white : isFuture ? Color.inkOnGlow : Color.ink)
                     .frame(width: min(dayCircle, 46), height: min(dayCircle, 46))
-                    .background(isSelected ? Color.violet : .white.opacity(isFuture ? 0.35 : 1), in: Circle())
+                    .background(isSelected ? Color.violetFill : isFuture ? Color.dayCircleFuture : Color.dayCircle, in: Circle())
                     .overlay(alignment: .topTrailing) {
                         if isLogged && !isSelected {
                             loggedBadge
@@ -68,7 +68,7 @@ struct WeekStrip: View {
             .padding(.top, 8)
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity)
-            .background(.white.opacity(isSelected ? 0.95 : 0.5), in: Capsule())
+            .background(isSelected ? Color.dayPillSelected : Color.dayPill, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -82,8 +82,8 @@ struct WeekStrip: View {
             .font(.system(size: 7, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 14, height: 14)
-            .background(Color.violet, in: Circle())
-            .overlay(Circle().stroke(.white, lineWidth: 1.5))
+            .background(Color.violetFill, in: Circle())
+            .overlay(Circle().stroke(Color.dayBadgeBorder, lineWidth: 1.5))
             .offset(x: 3, y: -3)
     }
 

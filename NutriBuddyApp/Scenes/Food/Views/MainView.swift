@@ -136,7 +136,7 @@ struct MainView: View {
                 }
             ), displayedComponents: .date)
             .datePickerStyle(.graphical)
-            .tint(.violet)
+            .tint(.violetMedium)
 
             Button("Go to today") {
                 selectedDate = .now

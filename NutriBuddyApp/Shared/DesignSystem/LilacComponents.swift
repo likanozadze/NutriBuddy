@@ -9,7 +9,7 @@ import SwiftUI
 
 // MARK: - Background
 
-/// Grey screen with the lilac glow at the top.
+/// Plain screen with the lilac glow at the top.
 struct LilacBackground: View {
     var glowHeight: CGFloat = 330
 
@@ -35,7 +35,7 @@ struct LilacBackground: View {
 // MARK: - Cards
 
 extension View {
-    /// White rounded card. The caller sets its own padding.
+    /// Rounded card. The caller sets its own padding.
     func lilacCard(cornerRadius: CGFloat = 24) -> some View {
         background(Color.card, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
@@ -68,7 +68,8 @@ struct CircleIconButton: View {
 
     private var foreground: Color {
         switch kind {
-        case .primary, .added: return .white
+        case .primary: return .onInk
+        case .added: return .white
         case .soft: return .violet
         case .plain: return .ink
         }
@@ -79,19 +80,19 @@ struct CircleIconButton: View {
         case .primary: return .ink
         case .soft: return .violetSoft
         case .plain: return .card
-        case .added: return .violet
+        case .added: return .violetFill
         }
     }
 }
 
-/// Full-width black button for the main action on a screen.
+/// Full-width black button (white in dark mode) for the main action on a screen.
 struct LilacPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .foregroundStyle(isEnabled ? Color.white : Color.inkSecondary)
+            .foregroundStyle(isEnabled ? Color.onInk : Color.inkSecondary)
             .frame(maxWidth: .infinity, minHeight: 58)
             .background(isEnabled ? Color.ink : Color.track, in: Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
@@ -125,7 +126,7 @@ struct ProgressDial<Center: View>: View {
                 GeometryReader { proxy in
                     Circle()
                         .strokeBorder(color, lineWidth: lineWidth * 0.55)
-                        .background(Color.white, in: Circle())
+                        .background(Color.card, in: Circle())
                         .frame(width: lineWidth * 1.8, height: lineWidth * 1.8)
                         .position(x: proxy.size.width / 2, y: 0)
                         .rotationEffect(.degrees(-135 + 270 * clamped))
@@ -203,7 +204,7 @@ struct LilacTabBar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color.card, in: Capsule())
-        .shadow(color: .ink.opacity(0.14), radius: 14, y: 8)
+        .shadow(color: .cardShadow.opacity(0.14), radius: 14, y: 8)
         .padding(.top, 12)
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
@@ -262,7 +263,7 @@ struct MacroGramsTile: View {
 
 // MARK: - Choices
 
-/// White pill with one violet segment, for two or three short options.
+/// Pill with one violet segment, for two or three short options.
 struct LilacSegments<Value: Hashable>: View {
     let label: String
     let options: [Value]
@@ -285,7 +286,7 @@ struct LilacSegments<Value: Hashable>: View {
                         .minimumScaleFactor(0.5)
                         .padding(.horizontal, 6)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(isSelected ? Color.violet : .clear, in: Capsule())
+                        .background(isSelected ? Color.violetFill : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -299,7 +300,7 @@ struct LilacSegments<Value: Hashable>: View {
     }
 }
 
-/// White card with an icon, a title and a short explanation, one of which is chosen.
+/// Card with an icon, a title and a short explanation, one of which is chosen.
 struct LilacOptionCard: View {
     let title: String
     let detail: String
@@ -314,7 +315,7 @@ struct LilacOptionCard: View {
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(isSelected ? .white : Color.ink)
                     .frame(width: 44, height: 44)
-                    .background(isSelected ? Color.violet : Color.tile, in: Circle())
+                    .background(isSelected ? Color.violetFill : Color.tile, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.callout.weight(.semibold))
@@ -327,7 +328,7 @@ struct LilacOptionCard: View {
                 Spacer(minLength: 0)
                 ZStack {
                     if isSelected {
-                        Circle().fill(Color.violet)
+                        Circle().fill(Color.violetFill)
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.white)

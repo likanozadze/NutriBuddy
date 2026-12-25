@@ -11,7 +11,7 @@ import SwiftUI
 struct MealHeaderRow: View {
     let meal: Meal
     let calories: Int?
-    /// The meal most likely to be logged next gets the black button.
+    /// The meal most likely to be logged next gets the main (`ink`) button.
     let isSuggested: Bool
     let onAdd: () -> Void
 

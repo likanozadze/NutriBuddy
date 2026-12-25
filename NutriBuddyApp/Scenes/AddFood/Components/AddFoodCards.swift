@@ -68,7 +68,7 @@ struct CaloriesLeftCard: View {
                 let scale = proxy.size.width / max(target, before + food, 1)
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.track)
-                    Capsule().fill(Color.violet)
+                    Capsule().fill(Color.violetMedium)
                         .frame(width: (before + food) * scale)
                         .opacity(food > 0 ? 1 : 0)
                     Capsule().fill(Color.ink)
@@ -249,7 +249,7 @@ struct AddedToast: View {
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
-                .background(Color.violet, in: Circle())
+                .background(Color.violetFill, in: Circle())
                 .accessibilityHidden(true)
             Text("\(added.name) added to \(added.entry.meal.title.lowercased())")
                 .font(.subheadline.weight(.medium))
@@ -258,13 +258,13 @@ struct AddedToast: View {
             Spacer(minLength: 8)
             Button("Undo", action: onUndo)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.glowLight)
+                .foregroundStyle(Color.toastAction)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 5)
-        .background(Color.ink, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .background(Color.toast, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
         .task(id: added.id) {

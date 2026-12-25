@@ -201,7 +201,7 @@ struct FoodAmountView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isSelected ? Color.violet : Color.tile, in: Capsule())
+                .background(isSelected ? Color.violetFill : Color.tile, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -245,7 +245,7 @@ struct FoodAmountView: View {
     }
 }
 
-/// The black button at the bottom of the add screens.
+/// The main button at the bottom of the add screens.
 struct AddFoodButton: View {
     let calories: Double
     let isReady: Bool
