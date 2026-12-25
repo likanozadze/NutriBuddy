@@ -19,13 +19,17 @@ final class AddFoodViewModel: ObservableObject {
         let pickID: String?
     }
 
+    /// Packaged foods come from the internet, so they arrive later or not at all.
+    enum PackagedState { case searching, loaded, offline, failed }
+
     @Published var meal: Meal
     @Published var lastAdded: AddedFood?
 
     // Search
     @Published private(set) var recents: [FoodPick] = []
-    @Published private(set) var searchResults: [FoodPick] = []
-    @Published private(set) var isSearching = false
+    @Published private(set) var basicResults: [FoodPick] = []
+    @Published private(set) var packagedResults: [FoodPick] = []
+    @Published private(set) var packagedState = PackagedState.searching
 
     // Barcode
     @Published var showingScanner = false
@@ -51,21 +55,33 @@ final class AddFoodViewModel: ObservableObject {
         }
     }
 
-    /// Searches the USDA database after a short pause in typing. Run it from a
-    /// task that is cancelled when the text changes.
+    /// Shows basic foods at once, then packaged foods after a short pause in
+    /// typing. Run it from a task that is cancelled when the text changes.
     func search(_ text: String) async {
-        searchResults = []
-        guard !text.isEmpty else {
-            isSearching = false
-            return
-        }
-        isSearching = true
+        packagedResults = []
+        packagedState = .searching
+        let basic = await BasicFoodStore.shared.search(text)
+        guard !Task.isCancelled else { return }
+        basicResults = basic.map { FoodPick($0) }
+        guard !text.isEmpty else { return }
+
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
-        let foods = await foodSearchService.searchFoods(query: text)
-        guard !Task.isCancelled else { return }
-        searchResults = foods.map { FoodPick($0) }
-        isSearching = false
+        await searchPackaged(text)
+    }
+
+    /// Also used by the "Try again" button.
+    func searchPackaged(_ text: String) async {
+        packagedState = .searching
+        do {
+            let foods = try await foodSearchService.searchPackagedFoods(query: text)
+            guard !Task.isCancelled else { return }
+            packagedResults = foods.map { FoodPick($0) }
+            packagedState = .loaded
+        } catch {
+            guard !Task.isCancelled else { return }
+            packagedState = error as? FoodSearchService.SearchError == .offline ? .offline : .failed
+        }
     }
 
     // MARK: - Adding

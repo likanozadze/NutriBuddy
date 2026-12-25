@@ -59,6 +59,18 @@ private struct ProfileContent: View {
 
                 section("Goal", fields: [.goal, .activity, .steps])
                 section("About you", fields: [.weight, .height, .age, .sex])
+
+                // Open Food Facts asks for a link to its site and the name of its license.
+                VStack(spacing: 4) {
+                    Text("Food data: USDA FoodData Central")
+                    Text("Barcodes: [Open Food Facts](https://openfoodfacts.org) ([ODbL license](https://opendatacommons.org/licenses/odbl/1-0/))")
+                }
+                .font(.footnote)
+                .foregroundStyle(Color.inkSecondary)
+                .tint(.violet)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 24)
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
