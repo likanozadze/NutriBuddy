@@ -7,177 +7,277 @@
 
 import SwiftUI
 import SwiftData
-import AVFoundation
 
+/// Search, recent foods, barcode and manual entry in one place.
 struct AddFoodView: View {
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var viewModel: AddFoodViewModel
-    
-    let selectedDate: Date
-    
-    init(selectedDate: Date, context: ModelContext) {
-        self.selectedDate = selectedDate
-        self._viewModel = StateObject(wrappedValue: AddFoodViewModel(selectedDate: selectedDate, context: context))
+    private enum Screen: Hashable {
+        case amount(FoodPick)
+        case manual(name: String = "")
     }
-    
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @StateObject private var viewModel: AddFoodViewModel
+    @State private var path: [Screen] = []
+    @State private var searchText = ""
+    @FocusState private var searchFocused: Bool
+
+    init(selectedDate: Date, meal: Meal, context: ModelContext) {
+        _viewModel = StateObject(wrappedValue: AddFoodViewModel(selectedDate: selectedDate, meal: meal, context: context))
+    }
+
+    private var query: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                TabPickerView(selectedTab: $viewModel.selectedTab)
-                
-                TabView(selection: $viewModel.selectedTab) {
-                    QuickAddView(
-                        viewModel: viewModel,
-                        onFoodSelected: { template in
-                            viewModel.addQuickFood(template)
-                            dismiss()
+        NavigationStack(path: $path) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    searchBar
+                    if !query.isEmpty {
+                        results
+                    } else {
+                        CaloriesLeftCard(date: viewModel.selectedDate, highlight: .added(viewModel.lastAdded?.calories ?? 0))
+                        if viewModel.recents.isEmpty {
+                            firstFood
+                        } else {
+                            sectionTitle("Recent")
+                            ForEach(viewModel.recents, content: recentCard)
+                            manualRow
                         }
-                    )
-                    .tag(AddFoodTab.quickAdd)
-                    
-                    ManualAddView(viewModel: viewModel, onSave: {
-                        dismiss()
-                    })
-                    .tag(AddFoodTab.manual)
-                    
-                    BarcodeTabView(
-                        onScanTapped: {
-                            viewModel.handleScanTapped()
-                        }
-                    )
-                    .tag(AddFoodTab.barcode)
+                    }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
             }
-            .background(Color.appBackground)
+            .scrollDismissesKeyboard(.immediately)
+            .scrollIndicators(.hidden)
+            .background { LilacBackground() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let added = viewModel.lastAdded {
+                    AddedToast(added: added, onUndo: undo, onExpire: { withAnimation { viewModel.lastAdded = nil } })
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .navigationTitle("Add food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItemGroup(placement: .navigationBarLeading) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                    .foregroundColor(.customBlue)
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
                 }
+                ToolbarItem(placement: .topBarTrailing) { MealMenu(meal: $viewModel.meal) }
             }
-            .fullScreenCover(isPresented: $viewModel.showingBarcodeScanner) {
-                BarcodeScannerView(
-                    onBarcodeScanned: { barcode in
-                        viewModel.handleBarcodeScanned(barcode)
-                    },
-                    onCancel: {
-                        viewModel.cancelBarcodeScanning()
-                    }
-                )
+            .navigationDestination(for: Screen.self, destination: destination)
+        }
+        .tint(.ink)
+        .onAppear { viewModel.loadRecents() }
+        .task(id: query) { await viewModel.search(query) }
+        .fullScreenCover(isPresented: $viewModel.showingScanner) {
+            BarcodeScannerView(
+                onFound: { open(.amount($0)) },
+                onEnterManually: { open(.manual(name: $0)) },
+                onClose: { viewModel.showingScanner = false }
+            )
+        }
+        .alert("Camera is off", isPresented: $viewModel.showingCameraDenied) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
-            .sheet(isPresented: $viewModel.showingBarcodeResult) {
-                if let barcodeFood = viewModel.scannedBarcodeFood {
-                    BarcodeResultView(
-                        barcodeFood: barcodeFood,
-                        onSave: { grams in
-                            viewModel.saveBarcodeFood(grams: grams)
-                            dismiss()
-                        },
-                        onCancel: {
-                            viewModel.cancelBarcodeResult()
-                        }
-                    )
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
-                }
+            Button("Not now", role: .cancel) {}
+        } message: {
+            Text("Scanning barcodes needs the camera. You can turn it on in Settings.")
+        }
+    }
+
+    /// Closes the scanner and shows what comes next.
+    private func open(_ screen: Screen) {
+        path = [screen]
+        viewModel.showingScanner = false
+    }
+
+    @ViewBuilder
+    private func destination(_ screen: Screen) -> some View {
+        switch screen {
+        case .amount(let pick):
+            FoodAmountView(pick: pick, purpose: .add(viewModel.selectedDate), meal: $viewModel.meal) { grams in
+                finish { viewModel.add(pick, grams: grams) }
             }
-            .overlay {
-                if viewModel.isLoadingBarcodeFood {
-                    LoadingOverlay(message: viewModel.loadingMessage)
-                }
-            }
-            .alert("Barcode Error", isPresented: $viewModel.showingBarcodeError) {
-                Button("OK") {
-                    viewModel.dismissBarcodeError()
-                }
-            } message: {
-                if let error = viewModel.barcodeError {
-                    Text(error)
-                }
+        case .manual(let name):
+            ManualFoodView(name: name, date: viewModel.selectedDate, meal: $viewModel.meal) { food in
+                finish { viewModel.add(food) }
             }
         }
     }
-}
 
-// MARK: - Updated Add Food Tab Enum
-enum AddFoodTab: String, CaseIterable {
-    case quickAdd = "Quick Add"
-    case manual = "Manual"
-    case barcode = "Barcode"
-    
-    var icon: String {
-        switch self {
-        case .quickAdd: return "clock.arrow.circlepath"
-        case .manual: return "plus.circle"
-        case .barcode: return "barcode"
-        }
+    /// Adds from one of the pushed screens, then returns to the refreshed list.
+    private func finish(_ add: () -> Void) {
+        withAnimation { add() }
+        viewModel.loadRecents()
+        searchText = ""
+        path = []
     }
-}
 
-// MARK: - Loading Overlay
-struct LoadingOverlay: View {
-    let message: String
-    
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.3)
-                .ignoresSafeArea()
-            
-            VStack(spacing: 16) {
-                ProgressView()
-                    .scaleEffect(1.2)
-                    .progressViewStyle(CircularProgressViewStyle(tint: .customOrange))
-                
-                Text(message)
+    private func undo() {
+        withAnimation { viewModel.undoLastAdded() }
+        viewModel.loadRecents()
+    }
+
+    // MARK: - Search
+
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.inkSecondary)
+                .accessibilityHidden(true)
+            TextField("Search foods", text: $searchText, prompt: Text("Search foods").foregroundStyle(Color.inkSecondary))
+                .foregroundStyle(Color.ink)
+                .focused($searchFocused)
+                .accessibilityLabel("Search foods")
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+            if !searchText.isEmpty {
+                Button("Clear search", systemImage: "xmark.circle.fill") { searchText = "" }
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(Color.inkSecondary)
+                    .frame(width: 32, height: 44)
+            }
+            CircleIconButton(systemImage: "barcode.viewfinder", label: "Scan a barcode", kind: .primary, action: viewModel.scanTapped)
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 5)
+        .padding(.vertical, 5)
+        .background(Color.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(searchFocused ? Color.violet : .clear, lineWidth: 1.5))
+        .contentShape(Capsule())
+        .onTapGesture { searchFocused = true }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        let matches = viewModel.recents.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        if !matches.isEmpty {
+            sectionTitle("Recent")
+            ForEach(matches, content: recentCard)
+        }
+        if viewModel.isSearching {
+            ProgressView("Searching")
+                .foregroundStyle(Color.inkOnGlow)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+        } else if viewModel.searchResults.isEmpty {
+            VStack(spacing: 4) {
+                Text(matches.isEmpty ? "Nothing found" : "No other matches")
+                    .font(.headline)
+                    .foregroundStyle(Color.ink)
+                Text("Check the spelling and your connection, or enter it manually.")
                     .font(.subheadline)
-                    .foregroundColor(.primaryText)
+                    .foregroundStyle(Color.inkOnGlow)
+                    .multilineTextAlignment(.center)
             }
+            .frame(maxWidth: .infinity)
             .padding(24)
-            .background(Color.cardBackground)
-            .cornerRadius(12)
-            .shadow(radius: 10)
-        }
-    }
-}
-
-// MARK: - Make BarcodeFood Identifiable for Sheet
-extension BarcodeFood: Identifiable {
-    var id: String { barcode }
-}
-
-// MARK: - Tab Picker View
-struct TabPickerView: View {
-    @Binding var selectedTab: AddFoodTab
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(AddFoodTab.allCases, id: \.self) { tab in
-                Button(action: {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        selectedTab = tab
-                    }
-                }) {
-                    VStack(spacing: 6) {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 16, weight: .medium))
-
-                        Text(tab.rawValue)
-                            .font(.caption)
-                            .fontWeight(.medium)
-                    }
-                    .foregroundColor(selectedTab == tab ? .customOrange : .secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                }
+        } else {
+            sectionTitle("Results", note: "per 100 g")
+            ForEach(viewModel.searchResults) { pick in
+                FoodPickCard(pick: pick, style: .searchResult, onOpen: { path = [.amount(pick)] })
             }
         }
-        .background(Color.listBackground.opacity(0.5))
-        .cornerRadius(12)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        manualRow
+    }
+
+    private func recentCard(_ pick: FoodPick) -> some View {
+        FoodPickCard(pick: pick, style: .recent,
+                     justAdded: viewModel.lastAdded?.pickID == pick.id,
+                     onOpen: { path = [.amount(pick)] },
+                     onQuickAdd: { withAnimation { viewModel.add(pick, grams: pick.suggestedGrams) } })
+    }
+
+    private func sectionTitle(_ title: String, note: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if let note {
+                Text(note)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.inkOnGlow)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 10)
+    }
+
+    // MARK: - Other ways to add
+
+    private var manualRow: some View {
+        wayToAdd(icon: "pencil", title: "Enter it manually", detail: "Can't find it? Copy the label") { path = [.manual()] }
+            .padding(.horizontal, 14)
+            .background(Color.tile, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var firstFood: some View {
+        VStack(spacing: 24) {
+            VStack(spacing: 8) {
+                Image(systemName: "fork.knife")
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundStyle(Color.violet)
+                    .frame(width: 80, height: 80)
+                    .background(Color.violetSoft, in: Circle())
+                    .padding(.bottom, 8)
+                    .accessibilityHidden(true)
+                Text("Add your first food")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Color.ink)
+                Text("Foods you add show up here, ready to log again in one tap.")
+                    .font(.callout)
+                    .foregroundStyle(Color.inkSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 32)
+            .padding(.top, 32)
+
+            VStack(spacing: 0) {
+                wayToAdd(icon: "magnifyingglass", title: "Search", detail: "Foods from the USDA database") { searchFocused = true }
+                Divider().overlay(Color.hairline)
+                wayToAdd(icon: "barcode.viewfinder", title: "Scan a barcode", detail: "For packaged food", action: viewModel.scanTapped)
+                Divider().overlay(Color.hairline)
+                wayToAdd(icon: "pencil", title: "Enter it manually", detail: "Copy the numbers from a label") { path = [.manual()] }
+            }
+            .padding(.horizontal, 14)
+            .lilacCard()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func wayToAdd(icon: String, title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Color.ink)
+                    .frame(width: 40, height: 40)
+                    .background(Color.screenBackground, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Color.ink)
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            .padding(.vertical, 13)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -21,6 +21,8 @@ final class FoodEntry {
     var date: Date
     var inputMode: String 
     var servingSize: Double?
+    /// Optional so foods saved before meals existed still load. Use `meal` instead.
+    var mealName: String?
     
     init(
         name: String,
@@ -33,7 +35,8 @@ final class FoodEntry {
         grams: Double,
         date: Date = Date(),
         inputMode: String = "grams",
-        servingSize: Double? = nil
+        servingSize: Double? = nil,
+        meal: Meal? = nil
     ) {
         self.name = name
         self.caloriesPer100g = caloriesPer100g
@@ -46,6 +49,13 @@ final class FoodEntry {
         self.date = date
         self.inputMode = inputMode
         self.servingSize = servingSize
+        self.mealName = meal?.rawValue
+    }
+
+    /// Foods without a saved meal fall back to the time they were logged.
+    var meal: Meal {
+        get { mealName.flatMap(Meal.init(rawValue:)) ?? Meal.suggested(for: date) }
+        set { mealName = newValue.rawValue }
     }
 
     // MARK: - Computed totals (unchanged for backward compatibility)
@@ -75,7 +85,8 @@ final class FoodEntry {
     
     // MARK: - Helper computed properties
     var isServingMode: Bool {
-        inputMode == "servings"
+        // Saved as "Servings", with a capital S.
+        inputMode.lowercased() == "servings"
     }
     
     var displayWeight: String {

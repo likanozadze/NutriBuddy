@@ -24,9 +24,8 @@ struct NutriBuddyApp: App {
 // MARK: - Main App View
 struct MainAppView: View {
     @Query private var profiles: [UserProfile]
-    @State private var showOnboarding = false
-    @State private var showingAddFood = false
-    @State private var selectedTab = 0
+    @State private var mealToAddTo: Meal?
+    @State private var selectedTab: AppTab = .food
     @State private var selectedDate = Date()
     @Environment(\.modelContext) private var context
     @EnvironmentObject private var healthKitManager: HealthKitManager
@@ -34,66 +33,25 @@ struct MainAppView: View {
     var body: some View {
         Group {
             if profiles.isEmpty {
-                OnboardingView {
-                    showOnboarding = false
-                }
+                OnboardingView {}
             } else {
-                ZStack {
-                    TabView(selection: $selectedTab) {
-                        MainView(selectedDate: $selectedDate)
-                            .tabItem {
-                                Label("Food", systemImage: "list.bullet")
-                            }
-                            .tag(0)
-                        
-                        ProfileView()
-                            .tabItem {
-                                Label("Profile", systemImage: "person.circle")
-                            }
-                            .tag(1)
-                    }
-                    .accentColor(.blue)
-                    
-                    // MARK: - Floating Add Food Button (Only on Food Tab)
-                    if selectedTab == 0 {
-                        VStack {
-                            Spacer()
-                            HStack {
-                                Spacer()
-                                Button(action: {
-                                  
-                                    showingAddFood = true
-                                }) {
-                                    Image(systemName: "plus")
-                                        .font(.system(size: 28, weight: .bold))
-                                        .foregroundColor(.white)
-                                        .frame(width: 64, height: 64)
-                                        .background(
-                                            LinearGradient(
-                                                gradient: Gradient(colors: [Color.gradientStart, Color.gradientEnd]),
-                                                startPoint: .topLeading,
-                                                endPoint: .bottomTrailing
-                                            )
-                                        )
-                                        .clipShape(Circle())
-                                        .shadow(radius: 6, y: 3)
-                                }
-                                .offset(y: -20)
-                                Spacer()
-                            }
-                        }
-                        .transition(.scale)
-                        .animation(.easeInOut, value: selectedTab)
-                    }
+                TabView(selection: $selectedTab) {
+                    MainView(selectedDate: $selectedDate,
+                             selectedTab: $selectedTab,
+                             onAddFood: { mealToAddTo = $0 })
+                        .toolbar(.hidden, for: .tabBar)
+                        .tag(AppTab.food)
+
+                    ProfileView(selectedTab: $selectedTab, onAddFood: {
+                        // Show the food log so the new food is visible after adding.
+                        selectedTab = .food
+                        mealToAddTo = .suggested(for: .now)
+                    })
+                        .toolbar(.hidden, for: .tabBar)
+                        .tag(AppTab.profile)
                 }
-                .sheet(isPresented: $showingAddFood) {
-                    AddFoodView(
-                        selectedDate: selectedDate,
-                        context: context
-                    )
-                }
-                .onAppear {
-                    showOnboarding = profiles.isEmpty
+                .sheet(item: $mealToAddTo) { meal in
+                    AddFoodView(selectedDate: dateForNewFood, meal: meal, context: context)
                 }
                 .task {
                     // People who finished onboarding already answered (or skipped) the
@@ -102,9 +60,14 @@ struct MainAppView: View {
                         await healthKitManager.requestAuthorization()
                     }
                 }
-                
             }
         }
+        // The lilac design has no dark version.
+        .preferredColorScheme(.light)
+    }
+
+    /// Today's foods get the current time; other days keep the chosen date.
+    private var dateForNewFood: Date {
+        Calendar.current.isDateInToday(selectedDate) ? .now : selectedDate
     }
 }
-
