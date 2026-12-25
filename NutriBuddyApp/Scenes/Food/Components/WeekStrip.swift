@@ -18,18 +18,17 @@ struct WeekStrip: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
+            LazyHStack(spacing: 6) {
                 ForEach(weeks, id: \.self) { week in
                     HStack(spacing: 6) {
                         ForEach(days(in: week), id: \.self, content: dayButton)
                     }
-                    .padding(.horizontal, 16)
                     .containerRelativeFrame(.horizontal)
                 }
             }
             .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.paging)
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         .scrollPosition(id: $visibleWeek)
         .scrollIndicators(.hidden)
         .frame(height: min(dayCircle, 46) + 38)

@@ -36,6 +36,8 @@ extension Color {
     static let tile = adaptive(0xF7F7FA, dark: 0x292633)
     /// Card for a less important choice, quieter than `card`.
     static let quietCard = adaptive(0xF7F7FA, dark: 0x191620)
+    /// A food row while it is swiped to delete.
+    static let swipedRow = adaptive(0xE6E6EB, dark: 0x2E2A39)
     static let track = adaptive(0xE6E6EB, dark: 0x3A3646)
     static let hairline = adaptive(0xECECF1, dark: 0x2D2A37)
     /// Use with a low opacity.

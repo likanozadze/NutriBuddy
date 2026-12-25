@@ -2,8 +2,7 @@
 //  MealRows.swift
 //  NutriBuddyApp
 //
-//  A meal card is made of separate list rows, so each food can still be
-//  swiped to delete. The rows draw the matching part of the card.
+//  Rows of a meal's section in the food log. The list draws the card around them.
 //
 
 import SwiftUI
@@ -34,14 +33,11 @@ struct MealHeaderRow: View {
         .padding(.leading, 20)
         .padding(.trailing, 16)
         .padding(.vertical, 14)
-        .background(Color.card, in: CardSlice(top: true, bottom: calories == nil))
     }
 }
 
 struct FoodLogRow: View {
     let food: FoodEntry
-    let isLast: Bool
-    var showsDivider = true
 
     var body: some View {
         HStack(spacing: 14) {
@@ -63,14 +59,6 @@ struct FoodLogRow: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 11)
-        .padding(.bottom, isLast ? 4 : 0)
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(showsDivider ? Color.hairline : .clear)
-                .frame(height: 1)
-                .padding(.horizontal, 20)
-        }
-        .background(Color.card, in: CardSlice(top: false, bottom: isLast))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -82,16 +70,31 @@ struct FoodLogRow: View {
     }
 }
 
-/// The top, middle or bottom of a rounded card.
-private struct CardSlice: Shape {
-    let top: Bool
-    let bottom: Bool
+/// Card colour behind a food row. While the row is swiped its end is rounded and
+/// it turns a little lighter, as iOS does for rows with the standard background.
+struct FoodRowBackground: View {
+    @State private var resting: CGRect?
+    @State private var shift: CGFloat = 0
 
-    func path(in rect: CGRect) -> Path {
-        UnevenRoundedRectangle(topLeadingRadius: top ? 24 : 0,
-                               bottomLeadingRadius: bottom ? 24 : 0,
-                               bottomTrailingRadius: bottom ? 24 : 0,
-                               topTrailingRadius: top ? 24 : 0,
-                               style: .continuous).path(in: rect)
+    private var isSwiped: Bool { shift > 1 }
+
+    var body: some View {
+        let radius = min(shift, 26)
+        UnevenRoundedRectangle(bottomTrailingRadius: radius, topTrailingRadius: radius, style: .continuous)
+            .fill(isSwiped ? Color.swipedRow : Color.card)
+            .animation(.easeOut(duration: 0.2), value: isSwiped)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                // A new width means the layout changed, for example by rotating.
+                if resting?.width != frame.width { resting = frame }
+                shift = max(0, (resting?.minX ?? frame.minX) - frame.minX)
+            }
+    }
+}
+
+extension View {
+    /// Lines the list's divider up with the row's text on both sides.
+    func insetRowSeparator() -> some View {
+        alignmentGuide(.listRowSeparatorLeading) { _ in 20 }
+            .alignmentGuide(.listRowSeparatorTrailing) { $0.width - 20 }
     }
 }
