@@ -294,6 +294,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
 				INFOPLIST_KEY_NSCameraUsageDescription = "This app needs camera access to scan food product barcodes and automatically fetch nutritional information.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "NutriBuddy reads your step count to show it next to your food. It never writes to Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "NutriBuddy only reads your step count. It does not save anything to Apple Health.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "This app needs photo library access to select barcode images for nutritional lookup.\nThis app needs photo library access to select barcode images for nutritional lookup.\nThis app needs photo library access to select barcode images for nutritional lookup.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -330,6 +331,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "";
 				INFOPLIST_KEY_NSCameraUsageDescription = "This app needs camera access to scan food product barcodes and automatically fetch nutritional information.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "NutriBuddy reads your step count to show it next to your food. It never writes to Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "NutriBuddy only reads your step count. It does not save anything to Apple Health.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "This app needs photo library access to select barcode images for nutritional lookup.\nThis app needs photo library access to select barcode images for nutritional lookup.\nThis app needs photo library access to select barcode images for nutritional lookup.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
