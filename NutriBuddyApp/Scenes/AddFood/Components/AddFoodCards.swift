@@ -211,7 +211,9 @@ struct FoodPickCard: View {
     }
 
     private var detail: String {
-        guard style == .recent else { return kcal(pick.caloriesPer100g) }
+        guard style == .recent else {
+            return [kcal(pick.caloriesPer100g), pick.brand].compactMap { $0 }.joined(separator: "  ·  ")
+        }
         return "\(pick.amountText)  ·  \(kcal(pick.amount(pick.caloriesPer100g)))"
     }
 

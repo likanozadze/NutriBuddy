@@ -60,7 +60,7 @@ extension FoodPick {
         )
     }
 
-    init(_ food: APIFood) {
+    init(_ food: BasicFood) {
         self.init(
             id: "usda-\(food.id)",
             name: food.name,
@@ -71,6 +71,21 @@ extension FoodPick {
             fiberPer100g: food.fiberPer100g,
             sugarPer100g: food.sugarPer100g,
             suggestedGrams: Self.typicalGrams(for: food.name)
+        )
+    }
+
+    init(_ food: APIFood) {
+        self.init(
+            id: "usda-\(food.id)",
+            name: food.name,
+            caloriesPer100g: food.caloriesPer100g,
+            proteinPer100g: food.proteinPer100g,
+            carbsPer100g: food.carbsPer100g,
+            fatPer100g: food.fatPer100g,
+            fiberPer100g: food.fiberPer100g,
+            sugarPer100g: food.sugarPer100g,
+            suggestedGrams: Self.typicalGrams(for: food.name),
+            brand: food.brand
         )
     }
 

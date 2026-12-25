@@ -21,6 +21,8 @@ struct AddFoodView: View {
     @StateObject private var viewModel: AddFoodViewModel
     @State private var path: [Screen] = []
     @State private var searchText = ""
+    @State private var showsAllBasic = false
+    @State private var retry = 0
     @FocusState private var searchFocused: Bool
 
     init(selectedDate: Date, meal: Meal, context: ModelContext) {
@@ -73,7 +75,13 @@ struct AddFoodView: View {
         }
         .tint(.ink)
         .onAppear { viewModel.loadRecents() }
-        .task(id: query) { await viewModel.search(query) }
+        .task(id: query) {
+            showsAllBasic = false
+            await viewModel.search(query)
+        }
+        .task(id: retry) {
+            if retry > 0 { await viewModel.searchPackaged(query) }
+        }
         .fullScreenCover(isPresented: $viewModel.showingScanner) {
             BarcodeScannerView(
                 appearance: colorScheme,
@@ -162,30 +170,63 @@ struct AddFoodView: View {
             sectionTitle("Recent")
             ForEach(matches, content: recentCard)
         }
-        if viewModel.isSearching {
-            ProgressView("Searching")
+        if !viewModel.basicResults.isEmpty {
+            sectionTitle("Basic foods", note: "per 100 g")
+            ForEach(viewModel.basicResults.prefix(showsAllBasic ? .max : 5), content: resultCard)
+            if !showsAllBasic, viewModel.basicResults.count > 5 {
+                Button("Show more basic foods") { withAnimation { showsAllBasic = true } }
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.violet)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        packagedFoods(nothingElse: matches.isEmpty && viewModel.basicResults.isEmpty)
+        manualRow
+    }
+
+    @ViewBuilder
+    private func packagedFoods(nothingElse: Bool) -> some View {
+        switch viewModel.packagedState {
+        case .searching:
+            ProgressView("Searching packaged foods")
                 .foregroundStyle(Color.inkOnGlow)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 24)
-        } else if viewModel.searchResults.isEmpty {
-            VStack(spacing: 4) {
-                Text(matches.isEmpty ? "Nothing found" : "No other matches")
-                    .font(.headline)
-                    .foregroundStyle(Color.ink)
-                Text("Check the spelling and your connection, or enter it manually.")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.inkOnGlow)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(24)
-        } else {
-            sectionTitle("Results", note: "per 100 g")
-            ForEach(viewModel.searchResults) { pick in
-                FoodPickCard(pick: pick, style: .searchResult, onOpen: { path = [.amount(pick)] })
+        case .loaded where !viewModel.packagedResults.isEmpty:
+            sectionTitle("Packaged foods", note: "per 100 g")
+            ForEach(viewModel.packagedResults, content: resultCard)
+        case .loaded:
+            message(nothingElse ? "Nothing found" : "No packaged foods found",
+                    detail: "Check the spelling, or enter it manually.")
+        case .offline:
+            message("You're offline", detail: "Packaged foods need internet. Basic foods still work.", canRetry: true)
+        case .failed:
+            message("Couldn't load packaged foods", detail: "Basic foods still work. Please try again in a moment.", canRetry: true)
+        }
+    }
+
+    private func message(_ title: String, detail: String, canRetry: Bool = false) -> some View {
+        VStack(spacing: 4) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Color.ink)
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(Color.inkOnGlow)
+            if canRetry {
+                Button("Try again") { retry += 1 }
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(Color.violet)
+                    .frame(minWidth: 88, minHeight: 44)
             }
         }
-        manualRow
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(24)
+    }
+
+    private func resultCard(_ pick: FoodPick) -> some View {
+        FoodPickCard(pick: pick, style: .searchResult, onOpen: { path = [.amount(pick)] })
     }
 
     private func recentCard(_ pick: FoodPick) -> some View {
@@ -242,7 +283,7 @@ struct AddFoodView: View {
             .padding(.top, 32)
 
             VStack(spacing: 0) {
-                wayToAdd(icon: "magnifyingglass", title: "Search", detail: "Foods from the USDA database") { searchFocused = true }
+                wayToAdd(icon: "magnifyingglass", title: "Search", detail: "Basic foods work offline") { searchFocused = true }
                 Divider().overlay(Color.hairline)
                 wayToAdd(icon: "barcode.viewfinder", title: "Scan a barcode", detail: "For packaged food", action: viewModel.scanTapped)
                 Divider().overlay(Color.hairline)

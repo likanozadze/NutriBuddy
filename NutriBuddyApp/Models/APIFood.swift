@@ -14,10 +14,12 @@ struct APIFood: Codable, Identifiable {
     let dataType: String?
     let commonNames: String?
     let additionalDescriptions: String?
+    let brandName: String?
+    let brandOwner: String?
 
     var id: Int { fdcId }
     var formattedName: String {
-            description.capitalized
+            description.split(separator: " ").joined(separator: " ").capitalized
         }
         
       
@@ -31,6 +33,14 @@ struct APIFood: Codable, Identifiable {
     var fatPer100g: Double { getNutrientValue(nutrientId: 1004) }
     var fiberPer100g: Double { getNutrientValue(nutrientId: 1079) }
     var sugarPer100g: Double { getNutrientValue(nutrientId: 2000) }
+
+    /// The name on the package, or else the company.
+    var brand: String? {
+        [brandName, brandOwner].compactMap { $0?.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }?.capitalized
+    }
+
+    /// False when the database has no calories for this food, which is not the same as 0.
+    var hasCalories: Bool { foodNutrients.contains { $0.nutrientId == 1008 } }
 
     private func getNutrientValue(nutrientId: Int) -> Double {
         foodNutrients.first { $0.nutrientId == nutrientId }?.value ?? 0
