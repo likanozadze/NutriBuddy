@@ -28,6 +28,15 @@ struct FoodPick: Identifiable, Hashable {
 
     var servings: Double? { servingSize.map { suggestedGrams / $0 } }
 
+    /// How many pieces to suggest, for foods people count. Nil when the weight isn't
+    /// whole or half pieces, because then it was probably weighed.
+    var pieces: Double? {
+        guard servingSize == nil, let pieceGrams = PortionType.wholePieceGrams(forFoodNamed: name) else { return nil }
+        let halves = suggestedGrams / pieceGrams * 2
+        guard halves >= 1, abs(halves - halves.rounded()) < 0.001 else { return nil }
+        return halves.rounded() / 2
+    }
+
     func amount(_ per100g: Double) -> Double { per100g * suggestedGrams / 100 }
 }
 
@@ -112,9 +121,6 @@ extension FoodPick {
     private static func typicalGrams(for name: String) -> Double {
         let name = name.lowercased()
         if ["snickers", "candy", "chocolate bar"].contains(where: name.contains) { return 30 }
-        if name.contains("apple") { return 180 }
-        if name.contains("banana") { return 120 }
-        if name.contains("egg") { return 50 }
-        return 100
+        return PortionType.wholePieceGrams(forFoodNamed: name) ?? 100
     }
 }

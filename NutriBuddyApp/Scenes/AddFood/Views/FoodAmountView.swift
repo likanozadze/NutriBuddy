@@ -126,7 +126,7 @@ struct FoodAmountView: View {
                             .focused($amountFocused)
                             .fixedSize()
                             .accessibilityLabel("Amount in \(unit.pluralName)")
-                        Text(unit.unitLabel)
+                        Text(unit.unitLabel(for: amount))
                             .font(.body)
                             .foregroundStyle(Color.inkSecondary)
                     }
@@ -238,8 +238,11 @@ struct FoodAmountView: View {
 
     private func total(_ per100g: Double) -> Double { per100g * grams / 100 }
 
-    private static func startingUnit(for pick: FoodPick) -> PortionType { pick.servingSize == nil ? .grams : .serving }
-    private static func startingAmount(for pick: FoodPick) -> String { format(pick.servings ?? pick.suggestedGrams) }
+    private static func startingUnit(for pick: FoodPick) -> PortionType {
+        if pick.servingSize != nil { return .serving }
+        return pick.pieces == nil ? .grams : .piece
+    }
+    private static func startingAmount(for pick: FoodPick) -> String { format(pick.servings ?? pick.pieces ?? pick.suggestedGrams) }
 
     private static func format(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))

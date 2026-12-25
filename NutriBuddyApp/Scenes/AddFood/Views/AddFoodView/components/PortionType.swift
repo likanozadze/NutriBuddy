@@ -74,7 +74,7 @@ enum PortionType: String, CaseIterable, Hashable {
     
     var unitLabel: String {
         switch self {
-        case .piece: return "pcs"
+        case .piece: return "pieces"
         case .slice: return "slices"
         case .serving: return "servings"
         case .handful: return "handfuls"
@@ -90,15 +90,42 @@ enum PortionType: String, CaseIterable, Hashable {
         }
     }
     
+    /// The label next to a number: "1 piece", "2 pieces".
+    func unitLabel(for amount: Double) -> String {
+        switch self {
+        case .piece, .slice, .serving, .handful, .cup:
+            return amount > 0 && amount <= 1 ? displayName.lowercased() : unitLabel
+        default:
+            return unitLabel
+        }
+    }
+
+    private static let pieceWeights: [String: Double] = [
+        "apple": 180, "apples": 180, "banana": 120, "bananas": 120,
+        "orange": 150, "oranges": 150, "egg": 50, "eggs": 50
+    ]
+
+    /// The weight of one whole apple, banana, orange or egg. Nil for every other
+    /// food, also for ones that only contain the word, like apple juice.
+    static func wholePieceGrams(forFoodNamed name: String) -> Double? {
+        let name = name.lowercased()
+        let firstPart = name.prefix { $0 != "," }.trimmingCharacters(in: .whitespaces)
+        guard let grams = pieceWeights[firstPart] else { return nil }
+        // Parts, processed foods and eggs of another size than a hen's.
+        var others = ["white", "yolk", "dried", "dehydrated", "canned", "frozen", "powder",
+                      "duck", "goose", "quail", "turkey"]
+        if !firstPart.hasPrefix("egg") { others.append("cooked") }
+        return others.contains(where: name.contains) ? nil : grams
+    }
+
     func gramsEquivalent(forFoodNamed name: String) -> Double {
         let foodName = name.lowercased()
         
         switch self {
         case .piece:
-            if foodName.contains("egg") { return 50 }
-            if foodName.contains("apple") { return 180 }
-            if foodName.contains("banana") { return 120 }
-            if foodName.contains("orange") { return 150 }
+            // Whole words, so eggplant isn't an egg and pineapple isn't an apple.
+            let words = foodName.split { !$0.isLetter }.map(String.init)
+            if let grams = words.lazy.compactMap({ Self.pieceWeights[$0] }).first { return grams }
             if foodName.contains("chocolate") || foodName.contains("bar") { return 40 }
             if foodName.contains("cookie") { return 30 }
             return 100
