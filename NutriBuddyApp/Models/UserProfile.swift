@@ -17,9 +17,14 @@ final class UserProfile {
     var activityLevel: ActivityLevel
     var goal: WeightGoal
     var dateCreated: Date
+    /// Steps to aim for each day. Never changes the calorie target.
+    /// The default also fills in profiles saved before this existed.
+    var stepGoal: Int = UserProfile.defaultStepGoal
+
+    static let defaultStepGoal = 10_000
     
     init(age: Int, weight: Double, height: Int, gender: Gender,
-         activityLevel: ActivityLevel, goal: WeightGoal) {
+         activityLevel: ActivityLevel, goal: WeightGoal, stepGoal: Int = UserProfile.defaultStepGoal) {
         self.age = age
         self.weight = weight
         self.height = height
@@ -27,6 +32,7 @@ final class UserProfile {
         self.activityLevel = activityLevel
         self.goal = goal
         self.dateCreated = Date()
+        self.stepGoal = stepGoal
     }
     
     var bmr: Double {

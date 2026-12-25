@@ -46,6 +46,8 @@ class HealthKitManager: ObservableObject {
             try await healthStore.requestAuthorization(toShare: [], read: healthTypes)
             isAuthorized = true
             authorizationRequested = true
+            // Connecting later replaces an earlier "Not now".
+            Self.skippedInOnboarding = false
             fetchTodayStepsWithCaching { _ in }
         } catch {
             authorizationRequested = true

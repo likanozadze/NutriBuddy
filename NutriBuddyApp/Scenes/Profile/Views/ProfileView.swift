@@ -4,427 +4,270 @@
 //
 //  Created by Lika Nozadze on 8/24/25.
 //
-//
 
 import SwiftUI
 import SwiftData
 
+/// Daily targets, and the answers they are worked out from.
 struct ProfileView: View {
-    @Query var profiles: [UserProfile]
-    @Environment(\.modelContext) private var context
-    @StateObject private var viewModel = ProfileViewModel()
+    @Binding var selectedTab: AppTab
+    let onAddFood: () -> Void
 
-    @State private var localAge: String = ""
-    @State private var localWeight: String = ""
-    @State private var localHeight: String = ""
-
-    @State private var isCalculating = false
-    @State private var calculationTask: Task<Void, Never>?
-
-    // MARK: - Focus State
-    @FocusState private var focusedField: Field?
-
-    enum Field: Hashable {
-        case age, weight, height
-    }
+    @Query private var profiles: [UserProfile]
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 24) {
-                    headerSection
-                    personalInfoCard
-                    activityGoalCard
-                    nutritionDisplayCard
-                    updateButton
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
+        if let profile = profiles.first {
+            ProfileContent(profile: profile, selectedTab: $selectedTab, onAddFood: onAddFood)
+                .id(profile.persistentModelID)
+        }
+    }
+}
+
+private struct ProfileContent: View {
+    let profile: UserProfile
+    @Binding var selectedTab: AppTab
+    let onAddFood: () -> Void
+
+    @State private var draft: ProfileDraft
+    @State private var editing: ProfileField?
+    @State private var showsSaved = false
+    @State private var saveFailed = false
+    @Environment(\.modelContext) private var context
+
+    init(profile: UserProfile, selectedTab: Binding<AppTab>, onAddFood: @escaping () -> Void) {
+        self.profile = profile
+        _selectedTab = selectedTab
+        self.onAddFood = onAddFood
+        _draft = State(initialValue: ProfileDraft(profile))
+    }
+
+    private var saved: ProfileDraft { ProfileDraft(profile) }
+    private var hasChanges: Bool { draft != saved }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Profile")
+                    .font(.largeTitle.weight(.semibold))
+                    .foregroundStyle(Color.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 14)
+
+                DailyTargetCard(profile: draft.preview,
+                                previousCalories: draft.dailyCalories == saved.dailyCalories ? nil : saved.dailyCalories)
+
+                section("Goal", fields: [.goal, .activity, .steps])
+                section("About you", fields: [.weight, .height, .age, .sex])
             }
-            .background(Color.appBackground)
-            // Tap anywhere outside fields to dismiss keyboard
-            .onTapGesture {
-                focusedField = nil
-            }
-            .onAppear {
-                viewModel.configure(context: context, profiles: profiles)
-                syncLocalState()
-            }
-            .onDisappear {
-                calculationTask?.cancel()
-                syncViewModelState()
-            }
-            .alert("Profile Updated!", isPresented: $viewModel.showingSuccessAlert) {
-                Button("OK") {
-                    viewModel.dismissSuccessAlert()
-                }
-            } message: {
-                Text("Your profile and nutrition targets have been successfully updated.")
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+        }
+        .scrollIndicators(.hidden)
+        .background { LilacBackground() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .animation(.easeInOut(duration: 0.25), value: hasChanges)
+        .animation(.easeInOut(duration: 0.25), value: showsSaved)
+        .sheet(item: $editing) { ProfileFieldEditor(field: $0, draft: $draft) }
+        .alert("Couldn't save your profile", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your changes are still here. Please try again.")
         }
     }
 
-    // MARK: - Header
-    private var headerSection: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "person.circle.fill")
-                .font(.system(size: 60))
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Color.gradientStart, Color.gradientEnd],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+    // MARK: - Rows
 
-            Text("Your Profile")
-                .font(.title2)
-                .fontWeight(.semibold)
-                .foregroundColor(.primaryText)
+    private func section(_ title: String, fields: [ProfileField]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 4)
+            VStack(spacing: 0) {
+                ForEach(fields) { field in
+                    ProfileRow(title: field.title, value: field.value(in: draft),
+                               isChanged: field.value(in: draft) != field.value(in: saved)) { editing = field }
+                    if field != fields.last {
+                        Rectangle().fill(Color.hairline).frame(height: 1)
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .lilacCard()
         }
+        .padding(.top, 24)
+    }
+
+    // MARK: - Saving
+
+    private var bottomBar: some View {
+        VStack(spacing: 0) {
+            if hasChanges {
+                Button("Save changes", action: save)
+                    .buttonStyle(LilacPrimaryButtonStyle())
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .background {
+                        LinearGradient(colors: [.screenBackground.opacity(0), .screenBackground], startPoint: .top, endPoint: .center)
+                    }
+            } else if showsSaved {
+                savedToast
+            }
+            LilacTabBar(selection: $selectedTab, onAdd: onAddFood)
+                .background(hasChanges ? Color.screenBackground : .clear)
+        }
+    }
+
+    private var savedToast: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(Color.violet, in: Circle())
+                .accessibilityHidden(true)
+            Text("Profile saved")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.white)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 54)
+        .background(Color.ink, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .padding(.horizontal, 16)
         .padding(.top, 10)
+        .task {
+            AccessibilityNotification.Announcement("Profile saved").post()
+            // Leaves early only when the message is already gone.
+            guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            showsSaved = false
+        }
     }
 
-    // MARK: - Personal Info Card
-    private var personalInfoCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
+    private func save() {
+        // Changes the saved profile in place, so its creation date stays.
+        draft.apply(to: profile)
+        do {
+            try context.save()
+            showsSaved = true
+        } catch {
+            print("Failed to save profile: \(error)")
+            context.rollback()
+            saveFailed = true
+        }
+    }
+}
+
+// MARK: - Pieces
+
+private struct DailyTargetCard: View {
+    let profile: UserProfile
+    /// Set while there are unsaved changes that move the target.
+    let previousCalories: Int?
+
+    @ScaledMetric(relativeTo: .largeTitle) private var numberSize: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(spacing: 14) {
             HStack {
-                Image(systemName: "person.text.rectangle")
-                    .foregroundColor(.customBlue)
-                    .font(.title3)
-                Text("Personal Information")
-                    .font(.headline)
-                    .fontWeight(.semibold)
-                Spacer()
-            }
-
-            VStack(spacing: 16) {
-                AppTextField(
-                    title: "Age",
-                    text: $localAge,
-                    icon: "calendar",
-                    placeholder: "Enter your age",
-                    keyboardType: .numberPad,
-                    style: .regular,
-                    debounceTime: 0.5,
-                    onTextChanged: { _ in debouncedRecalculation() }
-                )
-                .focused($focusedField, equals: .age)
-
-                AppTextField(
-                    title: "Weight (kg)",
-                    text: $localWeight,
-                    icon: "scalemass",
-                    placeholder: "Enter your weight",
-                    keyboardType: .decimalPad,
-                    style: .regular,
-                    debounceTime: 0.5,
-                    onTextChanged: { _ in debouncedRecalculation() }
-                )
-                .focused($focusedField, equals: .weight)
-
-                AppTextField(
-                    title: "Height (cm)",
-                    text: $localHeight,
-                    icon: "ruler",
-                    placeholder: "Enter your height",
-                    keyboardType: .numberPad,
-                    style: .regular,
-                    debounceTime: 0.5,
-                    onTextChanged: { _ in debouncedRecalculation() }
-                )
-                .focused($focusedField, equals: .height)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: "person.2")
-                            .foregroundColor(.customGreen)
-                            .font(.system(size: 16))
-                        Text("Gender")
+                VStack(alignment: .leading, spacing: 2) {
+                    let heading = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+                    heading {
+                        Text("Daily target")
                             .font(.subheadline)
-                            .fontWeight(.medium)
-                    }
-
-                    Picker("Gender", selection: $viewModel.selectedGender) {
-                        ForEach(Gender.allCases, id: \.self) { gender in
-                            Text(gender.rawValue)
-                                .tag(gender)
+                            .foregroundStyle(Color.inkSecondary)
+                        if let previousCalories {
+                            Text("was \(previousCalories.formatted())")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.violet)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Color.violetSoft, in: Capsule())
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .onChange(of: viewModel.selectedGender) { _, _ in
-                        debouncedRecalculation()
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minHeight: 26)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(Int(profile.dailyCalorieTarget), format: .number)
+                            .font(.system(size: numberSize, weight: .semibold))
+                            .foregroundStyle(Color.ink)
+                            .contentTransition(.numericText())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("kcal")
+                            .font(.body)
+                            .foregroundStyle(Color.inkSecondary)
                     }
+                    Text("\(Int(profile.bmr).formatted()) kcal burned at rest")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.inkSecondary)
                 }
+                .accessibilityElement(children: .combine)
+                // Takes its width before the spacer, so the badge can't make the lines wrap.
+                .layoutPriority(1)
+                Spacer(minLength: 8)
+                MacroMixRing(protein: profile.proteinTarget, carbs: profile.carbTarget, fat: profile.fatTarget, lineWidth: 11)
+                    .frame(width: 76, height: 76)
+            }
+            .padding(.horizontal, 4)
+
+            // Cut, not rounded, like the targets on the Food log.
+            let tiles = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+            tiles {
+                MacroGramsTile(macro: .protein, grams: Int(profile.proteinTarget))
+                MacroGramsTile(macro: .carbs, grams: Int(profile.carbTarget))
+                MacroGramsTile(macro: .fat, grams: Int(profile.fatTarget))
+                MacroGramsTile(macro: .fiber, grams: Int(profile.fiberTarget))
             }
         }
-        .padding(20)
-        .cardStyle()
+        .padding(14)
+        .lilacCard()
     }
+}
 
-    // MARK: - Activity & Goal Card
-    private var activityGoalCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack {
-                Image(systemName: "target")
-                    .foregroundColor(.customOrange)
-                    .font(.title3)
-                Text("Activity & Goals")
-                    .font(.headline)
-                    .fontWeight(.semibold)
-                Spacer()
-            }
+private struct ProfileRow: View {
+    let title: String
+    let value: String
+    let isChanged: Bool
+    let action: () -> Void
 
-            VStack(spacing: 16) {
-                // Activity Level
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: "figure.run")
-                            .foregroundColor(.customBlue)
-                            .font(.system(size: 16))
-                        Text("Activity Level")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                    }
-                    HStack {
-                        Picker("Activity Level", selection: $viewModel.selectedActivity) {
-                            ForEach(ActivityLevel.allCases, id: \.self) { level in
-                                Text(level.rawValue)
-                                    .tag(level)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        Spacer()
-                    }
-                    .onChange(of: viewModel.selectedActivity) { _, _ in
-                        debouncedRecalculation()
-                    }
-                }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-                // Weight Goal
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: "chart.line.uptrend.xyaxis")
-                            .foregroundColor(.customGreen)
-                            .font(.system(size: 16))
-                        Text("Weight Goal")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                    }
-                    HStack {
-                        Picker("Weight Goal", selection: $viewModel.selectedGoal) {
-                            ForEach(WeightGoal.allCases, id: \.self) { goal in
-                                Text(goal.rawValue)
-                                    .tag(goal)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        Spacer()
-                    }
-                    .onChange(of: viewModel.selectedGoal) { _, _ in
-                        debouncedRecalculation()
-                    }
-                }
-            }
-        }
-        .padding(20)
-        .cardStyle()
-    }
-
-    // MARK: - Nutrition Display Card
-    private var nutritionDisplayCard: some View {
-        VStack(spacing: 20) {
-            HStack {
-                Image(systemName: "flame.fill")
-                    .foregroundColor(.customOrange)
-                    .font(.title3)
-                Text("Daily Nutrition Targets")
-                    .font(.headline)
-                    .fontWeight(.semibold)
-                Spacer()
-
-                if isCalculating {
-                    ProgressView()
-                        .scaleEffect(0.8)
-                }
-            }
-
-            if let preview = viewModel.previewProfile {
-                VStack(spacing: 20) {
-                    VStack(spacing: 8) {
-                        Text("\(Int(preview.dailyCalorieTarget))")
-                            .font(.system(size: 48, weight: .bold, design: .rounded))
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [Color.gradientStart, Color.gradientEnd],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                )
-                            )
-                            .animation(.easeInOut(duration: 0.3), value: preview.dailyCalorieTarget)
-
-                        Text("kcal per day")
-                            .font(.subheadline)
-                            .foregroundColor(.secondaryText)
-                    }
-
-                    VStack(spacing: 4) {
-                        Text("Base Metabolic Rate")
-                            .font(.caption)
-                            .foregroundColor(.secondaryText)
-                        Text("\(Int(preview.bmr)) kcal")
-                            .font(.footnote)
-                            .fontWeight(.medium)
-                            .foregroundColor(.primaryText)
-                    }
-
-                    Divider()
-                        .padding(.vertical, 4)
-
-                    VStack(spacing: 12) {
-                        Text("Macronutrient Targets")
-                            .font(.subheadline)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.primaryText)
-
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 2), spacing: 12) {
-                            MacroCard(title: "Protein", value: Int(preview.proteinTarget), unit: "g", color: .customBlue, icon: "figure.strengthtraining.traditional")
-                            MacroCard(title: "Carbs", value: Int(preview.carbTarget), unit: "g", color: .customGreen, icon: "leaf.fill")
-                            MacroCard(title: "Fat", value: Int(preview.fatTarget), unit: "g", color: .customOrange, icon: "drop.fill")
-                            MacroCard(title: "Fiber", value: Int(preview.fiberTarget), unit: "g", color: .brown, icon: "heart.fill")
-                        }
-                    }
-                }
-            } else {
-                VStack(spacing: 8) {
-                    if isCalculating {
-                        Text("Calculating...")
-                            .font(.system(size: 24, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondaryText)
-                    } else {
-                        Text("--")
-                            .font(.system(size: 48, weight: .bold, design: .rounded))
-                            .foregroundColor(.secondaryText)
-
-                        Text("Complete your profile to see nutrition targets")
-                            .font(.subheadline)
-                            .foregroundColor(.secondaryText)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-            }
-        }
-        .padding(20)
-        .cardStyle()
-    }
-
-    // MARK: - Update Button
-    private var updateButton: some View {
-        Button(action: {
-            Task {
-                await viewModel.saveProfileAsync()
-            }
-        }) {
-            HStack {
-                if viewModel.isUpdating {
-                    ProgressView()
-                        .scaleEffect(0.8)
-                        .foregroundColor(.white)
-                }
-
-                Text(viewModel.isUpdating ? "Updating..." : "Save Profile")
-                    .fontWeight(.semibold)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 50)
-            .background(
-                LinearGradient(
-                    colors: [Color.gradientStart, Color.gradientEnd],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .foregroundColor(.white)
-            .cornerRadius(12)
-            .disabled(viewModel.isUpdating || !isProfileValid())
-            .opacity(isProfileValid() ? 1.0 : 0.6)
-        }
-        .animation(.easeInOut(duration: 0.2), value: viewModel.isUpdating)
-    }
-
-    // MARK: - Helpers
-    private func syncLocalState() {
-        localAge = viewModel.age
-        localWeight = viewModel.weight
-        localHeight = viewModel.height
-    }
-
-    private func syncViewModelState() {
-        viewModel.age = localAge
-        viewModel.weight = localWeight
-        viewModel.height = localHeight
-    }
-
-    private func debouncedRecalculation() {
-        calculationTask?.cancel()
-        calculationTask = Task {
-            isCalculating = true
-            try? await Task.sleep(nanoseconds: 800_000_000)
-            if !Task.isCancelled {
-                await MainActor.run {
-                    syncViewModelState()
-                    viewModel.recalculateNutritionTargets()
-                    isCalculating = false
-                }
-            }
-        }
-    }
-
-    private func isProfileValid() -> Bool {
-        return !localAge.isEmpty &&
-               !localWeight.isEmpty &&
-               !localHeight.isEmpty &&
-               Int(localAge) != nil &&
-               Double(localWeight) != nil &&
-               Int(localHeight) != nil
-    }
-
-    // MARK: - Macro Card
-    struct MacroCard: View {
-        let title: String
-        let value: Int
-        let unit: String
-        let color: Color
-        let icon: String
-
-        var body: some View {
-            VStack(spacing: 8) {
-                HStack {
-                    Image(systemName: icon)
-                        .foregroundColor(color)
-                        .font(.system(size: 14))
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
+                layout {
                     Text(title)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundColor(.secondaryText)
-                    Spacer()
+                        .foregroundStyle(Color.ink)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                    Text(value)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(isChanged ? Color.violet : Color.ink)
                 }
-
-                HStack {
-                    Text("\(value)")
-                        .font(.title3)
-                        .fontWeight(.bold)
-                        .foregroundColor(.primaryText)
-                        .animation(.easeInOut(duration: 0.2), value: value)
-                    Text(unit)
-                        .font(.caption)
-                        .foregroundColor(.secondaryText)
-                    Spacer()
-                }
+                .font(.callout)
+                .multilineTextAlignment(.leading)
+                if dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.inkSecondary)
             }
-            .padding(12)
-            .background(Color.listBackground)
-            .cornerRadius(8)
+            .padding(.vertical, 14)
+            .frame(minHeight: 54)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(title)
+        .accessibilityValue(isChanged ? "\(value), not saved yet" : value)
     }
 }

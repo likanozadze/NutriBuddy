@@ -6,10 +6,11 @@
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <g transform="rotate(-90 512 512)" fill="none" stroke-width="100">
-    <circle cx="512" cy="512" r="265" stroke="#2CC7A3" stroke-dasharray="488 1665" stroke-dashoffset="0"/>
-    <circle cx="512" cy="512" r="265" stroke="#F5B04A" stroke-dasharray="538 1665" stroke-dashoffset="-516"/>
-    <circle cx="512" cy="512" r="265" stroke="#F06A98" stroke-dasharray="555 1665" stroke-dashoffset="-1082"/>
+  <g transform="rotate(90 512 512)" fill="none" stroke-width="100">
+    <circle cx="512" cy="512" r="265" stroke="#F0A35E" stroke-dasharray="419 1665" stroke-dashoffset="-14"/>
+    <circle cx="512" cy="512" r="265" stroke="#5B8DEF" stroke-dasharray="450 1665" stroke-dashoffset="-461"/>
+    <circle cx="512" cy="512" r="265" stroke="#EE7FA6" stroke-dasharray="404 1665" stroke-dashoffset="-939"/>
+    <circle cx="512" cy="512" r="265" stroke="#5CC46A" stroke-dasharray="280 1665" stroke-dashoffset="-1371"/>
   </g>
   <path d="M418 616 C388 500 452 404 616 392 C640 540 556 628 418 616 Z" fill="#FFFFFF"/>
   <path d="M440 594 Q500 520 560 466" fill="none" stroke="#1A1924" stroke-width="18" stroke-linecap="round"/>

@@ -19,15 +19,18 @@ struct BarcodeFood {
     let brand: String?
     let imageUrl: String?
     let defaultPortion: Double?
+    /// False when the database has the product but not its calories.
+    let hasCalories: Bool
     
     
     init(from product: OpenFoodFactsProduct) {
         self.barcode = product.code ?? ""
-        self.name = product.productName ?? "Unknown Product"
+        self.name = [product.productName, product.productNameEn].compactMap { $0 }.first { !$0.isEmpty } ?? "Unnamed product"
         self.brand = product.brands?.components(separatedBy: ",").first?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.imageUrl = product.imageFrontUrl
         
         let nutriments = product.nutriments
+        self.hasCalories = nutriments?.energyKcal100g != nil || nutriments?.energy100g != nil
         if let energyKcal = nutriments?.energyKcal100g, energyKcal > 0 {
             self.caloriesPer100g = energyKcal
         } else if let energyKj = nutriments?.energy100g, energyKj > 0 {
